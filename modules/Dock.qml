@@ -32,7 +32,7 @@ Variants {
         property int dragTargetIdx: -1
         property real dragOffsetX: 0
         readonly property bool isDragging: dragFromIdx >= 0
-        readonly property var hoveredEntry: !isDragging ? (entries.find(e => e.key === hoverKey) ?? null) : null
+        readonly property var hoveredEntry: (!isDragging && hoverKey !== "") ? (entries.find(e => e.key === hoverKey) ?? null) : null
         readonly property bool previewShown: !isDragging && menuKey === "" && hoveredEntry !== null && hoveredEntry.tops.length > 0
         readonly property int extraTopSpace: 196
         readonly property bool hidden: autoHide && !(Config.o.dockKeepOnEmpty && wsEmpty) && !pointerInside && menuKey === "" && !previewShown && !isDragging && !Panels.active
@@ -51,6 +51,41 @@ Variants {
             return (Apps.lookup(id)?.id ?? id ?? "").toLowerCase();
         }
 
+        function resolveToplevelAppId(t, hyprTops) {
+            if (!t) return "";
+            if (t.appId && t.appId.trim() !== "") return t.appId.trim();
+            const hList = hyprTops || Hyprland.toplevels.values;
+            const ht = hList.find(h => h && h.wayland === t);
+            const ipc = ht ? ht.lastIpcObject : null;
+            if (ipc) {
+                if (ipc.class && ipc.class.trim() !== "") return ipc.class.trim();
+                if (ipc.initialClass && ipc.initialClass.trim() !== "") return ipc.initialClass.trim();
+                if (ipc.pid > 0) {
+                    const sibling = hList.find(h => h && h !== ht && h.lastIpcObject && h.lastIpcObject.pid === ipc.pid
+                        && ((h.wayland && h.wayland.appId && h.wayland.appId.trim() !== "")
+                            || (h.lastIpcObject.class && h.lastIpcObject.class.trim() !== "")));
+                    if (sibling) {
+                        return (sibling.wayland?.appId || sibling.lastIpcObject?.class || "").trim();
+                    }
+                }
+                if (ipc.title && ipc.title.trim() !== "") return ipc.title.trim();
+                if (ipc.initialTitle && ipc.initialTitle.trim() !== "") return ipc.initialTitle.trim();
+            }
+            if (t.title && t.title.trim() !== "") return t.title.trim();
+            return ht?.address ? ("window-" + ht.address) : "unknown-window";
+        }
+
+        function closeToplevel(t) {
+            if (!t) return;
+            t.close();
+            const ht = Hyprland.toplevels.values.find(h => h && h.wayland === t);
+            const addr = ht?.address ?? ht?.lastIpcObject?.address ?? "";
+            if (addr) {
+                const hex = String(addr).startsWith("0x") ? String(addr) : ("0x" + String(addr));
+                Hyprland.dispatch("closewindow address:" + hex);
+            }
+        }
+
         readonly property string launcherPos: Config.o.dockLauncherPosition || "pinned"
         readonly property var effectivePinned: {
             const raw = Config.o.dockPinned ? Config.o.dockPinned.slice() : [];
@@ -63,9 +98,10 @@ Variants {
 
         function syncOpenOrder() {
             const tops = ToplevelManager.toplevels.values;
+            const hyprTops = Hyprland.toplevels.values;
             const runningKeys = [];
             for (const t of tops) {
-                const k = canonId(t.appId);
+                const k = canonId(resolveToplevelAppId(t, hyprTops));
                 if (k && !runningKeys.includes(k)) runningKeys.push(k);
             }
             const next = win.openOrder.filter(k => runningKeys.includes(k));
@@ -116,12 +152,16 @@ Variants {
 
             let nextIdx = 0;
             for (const t of tops) {
-                const k = canonId(t.appId);
+                const ht = hyprTops.find(h => h && h.wayland === t);
+                if (ht?.lastIpcObject && ht.lastIpcObject.mapped === false) continue;
+                const resolvedId = resolveToplevelAppId(t, hyprTops);
+                const k = canonId(resolvedId);
+                if (!k) continue;
                 let e = list.find(x => x.key === k);
                 if (!e) {
                     const oIdx = openOrd.indexOf(k);
                     e = {
-                        id: t.appId,
+                        id: resolvedId,
                         key: k,
                         pinned: false,
                         pinIdx: 9999 + nextIdx,
@@ -279,8 +319,9 @@ Variants {
         }
 
         Timer { id: hideDelay; interval: 500; onTriggered: { win.pointerInside = false; win.hoverKey = ""; } }
-        Timer { id: previewHideDelay; interval: 200; onTriggered: if (!previewHover.hovered) win.hoverKey = "" }
+        Timer { id: previewHideDelay; interval: 200; onTriggered: if (!winHover.hovered || !previewHover.hovered) win.hoverKey = "" }
         HoverHandler {
+            id: winHover
             onHoveredChanged: {
                 if (hovered) { hideDelay.stop(); win.pointerInside = true; Panels.refreshHypr(); }
                 else { hideDelay.restart(); previewHideDelay.restart(); win.menuKey = ""; }
@@ -376,7 +417,12 @@ Variants {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: thumbCard.modelData.close()
+                                    onClicked: {
+                                        if (win.hoveredEntry && win.hoveredEntry.tops.length <= 1) {
+                                            win.hoverKey = "";
+                                        }
+                                        win.closeToplevel(thumbCard.modelData);
+                                    }
                                 }
                             }
                         }
@@ -625,7 +671,7 @@ Variants {
                         // context menu
                         Rectangle {
                             id: menu
-                            readonly property bool shown: win.menuKey === item.modelData.key
+                            readonly property bool shown: win.menuKey !== "" && win.menuKey === item.modelData.key
                             visible: opacity > 0.01
                             opacity: shown ? 1 : 0
                             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: shown ? 10 : 0 }
@@ -655,10 +701,11 @@ Variants {
                                         MouseArea { id: mm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                             onClicked: {
                                                 win.menuKey = "";
+                                                win.hoverKey = "";
                                                 if (modelData.a === "launcher") Panels.toggle("launcher");
                                                 else if (modelData.a === "new") { if (item.entry) item.entry.execute(); }
                                                 else if (modelData.a === "pin") win.togglePin(item.modelData);
-                                                else for (const t of item.modelData.tops) t.close();
+                                                else for (const t of item.modelData.tops) win.closeToplevel(t);
                                             } }
                                     }
                                 }
