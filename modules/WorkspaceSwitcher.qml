@@ -16,6 +16,9 @@ Variants {
         screen: modelData
         name: "workspaces"
         property int sel: 0
+        property real mouseOriginX: -1
+        property real mouseOriginY: -1
+        property bool mouseMovedSinceOpen: false
         readonly property var mon: Hyprland.monitorFor(modelData)
         readonly property int current: mon?.activeWorkspace?.id ?? 1
         readonly property real monW: modelData?.width || 1920
@@ -42,8 +45,31 @@ Variants {
         onOpenChanged: {
             if (open) {
                 Panels.refreshHypr();
+                mouseMovedSinceOpen = false;
+                mouseOriginX = -1;
+                mouseOriginY = -1;
                 sel = Math.max(0, Math.min(9, current - 1));
                 Qt.callLater(() => card.forceActiveFocus());
+            }
+        }
+        onCurrentChanged: {
+            if (open && !mouseMovedSinceOpen) {
+                sel = Math.max(0, Math.min(9, current - 1));
+            }
+        }
+
+        HoverHandler {
+            onPointChanged: {
+                if (!win.open) return;
+                const p = point.position;
+                if (win.mouseOriginX < 0) {
+                    win.mouseOriginX = p.x;
+                    win.mouseOriginY = p.y;
+                    return;
+                }
+                if (!win.mouseMovedSinceOpen && Math.hypot(p.x - win.mouseOriginX, p.y - win.mouseOriginY) >= 4) {
+                    win.mouseMovedSinceOpen = true;
+                }
             }
         }
 
@@ -215,15 +241,24 @@ Variants {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            property real lastX: -1
-                            property real lastY: -1
-                            onPositionChanged: m => {
-                                if (lastX >= 0 && (Math.abs(m.x - lastX) > 1 || Math.abs(m.y - lastY) > 1))
-                                    win.sel = ws.index;
-                                lastX = m.x;
-                                lastY = m.y;
+                            function handlePointer(mx, my) {
+                                if (!win.open) return;
+                                const pt = ma.mapToItem(win.holder, mx, my);
+                                if (win.mouseOriginX < 0) {
+                                    win.mouseOriginX = pt.x;
+                                    win.mouseOriginY = pt.y;
+                                    return;
+                                }
+                                if (!win.mouseMovedSinceOpen) {
+                                    if (Math.hypot(pt.x - win.mouseOriginX, pt.y - win.mouseOriginY) < 4) return;
+                                    win.mouseMovedSinceOpen = true;
+                                }
+                                win.sel = ws.index;
                             }
-                            onExited: { lastX = -1; lastY = -1; }
+                            onEntered: {
+                                if (win.mouseMovedSinceOpen) win.sel = ws.index;
+                            }
+                            onPositionChanged: m => handlePointer(m.x, m.y)
                             onClicked: {
                                 win.sel = ws.index;
                                 win.go(ws.index);
