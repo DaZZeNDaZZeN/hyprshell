@@ -15,11 +15,35 @@ Singleton {
     property string _extractTarget: ""
     property bool _extractAssignCustom: false
 
-    function customAccentFor(wp) {
+    function accentRawFor(wp) {
         if (!wp) return "";
         const map = Config.wallpaperAccents;
-        const c = (map && map[wp]) ? String(map[wp]) : "";
-        return /^#[0-9a-fA-F]{6}$/.test(c) ? c : "";
+        const raw = (map && map[wp]) ? String(map[wp]).trim() : "";
+        if (raw === "auto") return "auto";
+        return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toLowerCase() : "";
+    }
+
+    function isDefaultAccent(wp) {
+        return accentRawFor(wp) === "";
+    }
+
+    function isExtractedAccent(wp) {
+        return accentRawFor(wp) === "auto";
+    }
+
+    function manualAccentFor(wp) {
+        const raw = accentRawFor(wp);
+        return (raw !== "" && raw !== "auto") ? raw : "";
+    }
+
+    function customAccentFor(wp) {
+        if (!wp) return "";
+        const raw = accentRawFor(wp);
+        if (raw === "auto") {
+            const ext = (Config.wallpaperExtracted && Config.wallpaperExtracted[wp]) ? String(Config.wallpaperExtracted[wp]) : "";
+            return /^#[0-9a-fA-F]{6}$/.test(ext) ? ext : (Config.o.wallpaperAccent || "#7aa2f7");
+        }
+        return raw;
     }
 
     function setCustomAccent(wp, hexColor) {
@@ -28,12 +52,15 @@ Singleton {
         const clean = (hexColor || "").trim();
         if (clean === "") {
             delete next[wp];
+            Config.o.wallpaperAccentsJson = JSON.stringify(next);
+        } else if (clean === "auto") {
+            next[wp] = "auto";
+            Config.o.wallpaperAccentsJson = JSON.stringify(next);
+            extract(wp, false);
         } else if (/^#[0-9a-fA-F]{6}$/.test(clean)) {
             next[wp] = clean.toLowerCase();
-        } else {
-            return;
+            Config.o.wallpaperAccentsJson = JSON.stringify(next);
         }
-        Config.o.wallpaperAccentsJson = JSON.stringify(next);
     }
 
     function refresh() {

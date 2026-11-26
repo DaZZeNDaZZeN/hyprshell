@@ -198,9 +198,11 @@ Variants {
                     SettingRow {
                         title: "Accent color for current wallpaper"
                         readonly property string wpHex: Wallpaper.customAccentFor(Wallpaper.current)
-                        desc: wpHex !== ""
-                            ? ("Custom for this wallpaper: " + wpHex)
-                            : ("Not set — using Appearance default (" + Theme.hex(Theme.defaultAppearanceAccent) + ")")
+                        desc: Wallpaper.isExtractedAccent(Wallpaper.current)
+                            ? ("Extracted from image: " + wpHex)
+                            : (wpHex !== ""
+                                ? ("Custom for this wallpaper: " + wpHex)
+                                : ("Not set — using Appearance default (" + Theme.hex(Theme.defaultAppearanceAccent) + ")"))
                         Column {
                             spacing: 6
                             Row {
@@ -208,20 +210,21 @@ Variants {
                                 Chip {
                                     implicitHeight: 26
                                     text: "Default"
-                                    active: Wallpaper.customAccentFor(Wallpaper.current) === ""
+                                    active: Wallpaper.isDefaultAccent(Wallpaper.current)
                                     onClicked: Wallpaper.setCustomAccent(Wallpaper.current, "")
                                 }
                                 Chip {
                                     implicitHeight: 26
                                     glyph: "\uf1fb"
                                     text: "Extract from image"
-                                    onClicked: Wallpaper.extract(Wallpaper.current, true)
+                                    active: Wallpaper.isExtractedAccent(Wallpaper.current)
+                                    onClicked: Wallpaper.setCustomAccent(Wallpaper.current, "auto")
                                 }
                                 TextField {
                                     id: wpAccentInput
                                     width: 100; height: 28
                                     placeholder: "#7aa2f7"
-                                    text: Wallpaper.customAccentFor(Wallpaper.current)
+                                    text: Wallpaper.manualAccentFor(Wallpaper.current)
                                     onAccepted: {
                                         const v = text.trim();
                                         if (v === "" || /^#[0-9a-fA-F]{6}$/.test(v))
@@ -244,7 +247,7 @@ Variants {
                                     model: ["#7aa2f7", "#f7768e", "#9ece6a", "#e0af68", "#bb9af7", "#7dcfff", "#ff9e64", "#ebbcba", "#58c27d", "#88c0d0"]
                                     delegate: Rectangle {
                                         required property string modelData
-                                        readonly property bool isCur: Wallpaper.customAccentFor(Wallpaper.current).toLowerCase() === modelData.toLowerCase()
+                                        readonly property bool isCur: Wallpaper.manualAccentFor(Wallpaper.current).toLowerCase() === modelData.toLowerCase()
                                         width: 22; height: 22; radius: 11; color: modelData
                                         border.width: isCur ? 2.5 : 1
                                         border.color: isCur ? Theme.text : Theme.border

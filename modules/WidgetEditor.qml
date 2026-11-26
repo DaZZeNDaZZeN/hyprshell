@@ -1394,9 +1394,11 @@ Variants {
                                         // Per-wallpaper accent color controls
                                         Label {
                                             readonly property string wpAcc: Wallpaper.customAccentFor(Wallpaper.current)
-                                            text: wpAcc !== ""
-                                                ? ("Wallpaper Accent: " + wpAcc + " (Custom)")
-                                                : ("Wallpaper Accent: Default (" + Theme.hex(Theme.defaultAppearanceAccent) + " from Appearance)")
+                                            text: Wallpaper.isExtractedAccent(Wallpaper.current)
+                                                ? ("Wallpaper Accent: " + wpAcc + " (Extracted from image)")
+                                                : (wpAcc !== ""
+                                                    ? ("Wallpaper Accent: " + wpAcc + " (Custom)")
+                                                    : ("Wallpaper Accent: Default (" + Theme.hex(Theme.defaultAppearanceAccent) + " from Appearance)"))
                                             font.pixelSize: Theme.fsS
                                             font.weight: Font.DemiBold
                                             color: Theme.subtext
@@ -1407,20 +1409,21 @@ Variants {
                                             Chip {
                                                 implicitHeight: 24
                                                 text: "Default"
-                                                active: Wallpaper.customAccentFor(Wallpaper.current) === ""
+                                                active: Wallpaper.isDefaultAccent(Wallpaper.current)
                                                 onClicked: { win.focusCanvas(); Wallpaper.setCustomAccent(Wallpaper.current, ""); }
                                             }
                                             Chip {
                                                 implicitHeight: 24
                                                 glyph: "\uf1fb"
-                                                text: "Extract"
-                                                onClicked: { win.focusCanvas(); Wallpaper.extract(Wallpaper.current, true); }
+                                                text: "Extract from image"
+                                                active: Wallpaper.isExtractedAccent(Wallpaper.current)
+                                                onClicked: { win.focusCanvas(); Wallpaper.setCustomAccent(Wallpaper.current, "auto"); }
                                             }
                                             Repeater {
                                                 model: WidgetPresets.colorSwatches.filter(c => c !== "")
                                                 delegate: Rectangle {
                                                     required property string modelData
-                                                    readonly property bool isCur: Wallpaper.customAccentFor(Wallpaper.current).toLowerCase() === modelData.toLowerCase()
+                                                    readonly property bool isCur: Wallpaper.manualAccentFor(Wallpaper.current).toLowerCase() === modelData.toLowerCase()
                                                     width: 24; height: 24; radius: 12
                                                     color: modelData
                                                     border.width: isCur ? 2.5 : 1
@@ -1441,7 +1444,7 @@ Variants {
                                                 Layout.fillWidth: true
                                                 height: 30
                                                 placeholder: "Custom hex (#7aa2f7) or empty for Appearance default"
-                                                text: Wallpaper.customAccentFor(Wallpaper.current)
+                                                text: Wallpaper.manualAccentFor(Wallpaper.current)
                                                 onAccepted: {
                                                     const v = text.trim();
                                                     if (v === "" || /^#[0-9a-fA-F]{6}$/.test(v))
@@ -1573,20 +1576,21 @@ Variants {
                                                 Chip {
                                                     implicitHeight: 20
                                                     text: "Default"
-                                                    active: Wallpaper.customAccentFor(wpRow.modelData) === ""
+                                                    active: Wallpaper.isDefaultAccent(wpRow.modelData)
                                                     onClicked: { win.focusCanvas(); Wallpaper.setCustomAccent(wpRow.modelData, ""); }
                                                 }
                                                 Chip {
                                                     implicitHeight: 20
                                                     glyph: "\uf1fb"
-                                                    text: "Auto"
-                                                    onClicked: { win.focusCanvas(); Wallpaper.extract(wpRow.modelData, true); }
+                                                    text: "Extract"
+                                                    active: Wallpaper.isExtractedAccent(wpRow.modelData)
+                                                    onClicked: { win.focusCanvas(); Wallpaper.setCustomAccent(wpRow.modelData, "auto"); }
                                                 }
                                                 Repeater {
                                                     model: ["#7aa2f7", "#f7768e", "#9ece6a", "#e0af68", "#bb9af7", "#7dcfff", "#ff9e64", "#ebbcba"]
                                                     delegate: Rectangle {
                                                         required property string modelData
-                                                        readonly property bool curSw: Wallpaper.customAccentFor(wpRow.modelData).toLowerCase() === modelData.toLowerCase()
+                                                        readonly property bool curSw: Wallpaper.manualAccentFor(wpRow.modelData).toLowerCase() === modelData.toLowerCase()
                                                         width: 18; height: 18; radius: 9
                                                         color: modelData
                                                         border.width: curSw ? 2 : 1

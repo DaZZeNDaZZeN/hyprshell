@@ -54,17 +54,20 @@ Singleton {
             : fallback;
     }
 
-    readonly property string currentWpCustomAccent: {
-        const wp = Config.o.wallpaper;
-        const map = Config.wallpaperAccents;
-        const c = (wp && map && map[wp]) ? String(map[wp]) : "";
-        return /^#[0-9a-fA-F]{6}$/.test(c) ? c : "";
-    }
     readonly property string currentWpExtractedAccent: {
         const wp = Config.o.wallpaper;
         const map = Config.wallpaperExtracted;
         const c = (wp && map && map[wp]) ? String(map[wp]) : "";
         return /^#[0-9a-fA-F]{6}$/.test(c) ? c : "";
+    }
+    readonly property string currentWpCustomAccent: {
+        const wp = Config.o.wallpaper;
+        const map = Config.wallpaperAccents;
+        const raw = (wp && map && map[wp]) ? String(map[wp]) : "";
+        if (raw === "auto") {
+            return currentWpExtractedAccent || Config.o.wallpaperAccent || "#7aa2f7";
+        }
+        return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : "";
     }
     readonly property color defaultAppearanceAccent: Config.o.accentMode === "custom"
         ? Config.o.customAccent
