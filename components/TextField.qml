@@ -37,6 +37,7 @@ Rectangle {
         onTextEdited: root.edited()
         Text {
             id: ph
+            textFormat: Text.PlainText
             visible: !input.text && !input.preeditText
             color: Theme.subtext
             font: input.font

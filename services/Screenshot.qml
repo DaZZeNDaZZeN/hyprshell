@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.config
+import qs.services
 
 // State machine for the screenshot tool; captures fresh screen frame via grim before showing region selector.
 Singleton {
@@ -12,7 +13,11 @@ Singleton {
     property string mode: "region"     // region | screen
     property string screenName: ""
     property int freezeId: 0
-    readonly property string freezeFile: "/tmp/hyprshell-freeze.png"
+    readonly property string runtimeDir: {
+        const xdg = Quickshell.env("XDG_RUNTIME_DIR");
+        return (xdg && xdg.startsWith("/")) ? (xdg + "/hyprshell") : (Config.dir + "/runtime");
+    }
+    readonly property string freezeFile: runtimeDir + "/hyprshell-freeze.png"
 
     function stamp() {
         const d = new Date(), p = n => ("0" + n).slice(-2);
@@ -20,6 +25,7 @@ Singleton {
     }
 
     function start(mode) {
+        if (Panels.locked) return;
         root.mode = mode ?? "region";
         root.screenName = Panels.focusedScreen();
         const hadPanel = Panels.active !== "" && mode !== "debug";
@@ -34,28 +40,34 @@ Singleton {
         id: delay
         interval: 20
         onTriggered: {
+            if (Panels.locked) return;
             if (!freezeProc.running) freezeProc.running = true;
         }
     }
 
     Process {
         id: freezeProc
-        command: root.screenName
-            ? ["grim", "-o", root.screenName, root.freezeFile]
-            : ["grim", root.freezeFile]
+        command: [
+            "sh", "-c",
+            "umask 077 && mkdir -p -m 700 -- \"$1\" && [ ! -L \"$1\" ] && [ -O \"$1\" ] && chmod 700 -- \"$1\" && " +
+            "rm -f -- \"$2\" && [ ! -e \"$2\" ] && " +
+            "if [ -n \"$3\" ]; then exec grim -o \"$3\" -- \"$2\"; else exec grim -- \"$2\"; fi",
+            "sh", root.runtimeDir, root.freezeFile, root.screenName
+        ]
         onExited: (code) => {
-            if (code !== 0) return;
+            if (code !== 0 || Panels.locked) return;
             root.freezeId++;
             if (root.mode === "region") {
                 root.active = true;
             } else {
                 const dir = Config.home + "/Pictures/Screenshots";
-                const outFile = root.mode === "debug" ? "/tmp/hs-debug.png" : (dir + "/screenshot-" + root.stamp() + ".png");
-                let cmd = "mkdir -p '" + dir + "' && cp '" + root.freezeFile + "' '" + outFile + "'";
-                if (root.mode !== "debug") {
-                    cmd += " && wl-copy --type image/png < '" + outFile + "' && notify-send -a Screenshot -i '" + outFile + "' 'Screenshot saved' '" + outFile + "'";
-                }
-                Quickshell.execDetached(["sh", "-c", cmd]);
+                const outFile = root.mode === "debug" ? (root.runtimeDir + "/hs-debug.png") : (dir + "/screenshot-" + root.stamp() + ".png");
+                Quickshell.execDetached([
+                    "sh", "-c",
+                    "umask 077 && mkdir -p -- \"$1\" && [ ! -L \"$3\" ] && cp -- \"$2\" \"$3\" && " +
+                    "if [ \"$4\" != \"debug\" ]; then wl-copy --type image/png < \"$3\" && notify-send -a Screenshot -i \"$3\" 'Screenshot saved' \"$3\"; fi",
+                    "sh", dir, root.freezeFile, outFile, root.mode
+                ]);
             }
         }
     }

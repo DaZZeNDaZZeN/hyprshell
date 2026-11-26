@@ -139,9 +139,9 @@ Variants {
                     SettingRow { title: "Cursor size"; desc: win.o.cursorSize + " px"; Sl { value: win.o.cursorSize - 16; max: 48; onMoved: v => win.o.cursorSize = Math.round((v + 16) / 4) * 4 } }
                     Section { text: "Custom styling" }
                     SettingRow { title: "Theme overrides"; desc: "JSON file that overrides any design token (accent, bg, surface, text, radius, font…). Hot-reloaded."
-                        Button { text: "Open"; glyph: "\uf044"; onClicked: Quickshell.execDetached(["sh", "-c", "f=\"$HOME/.config/hyprshell/theme-overrides.json\"; [ -f \"$f\" ] || echo '{}' > \"$f\"; xdg-open \"$f\""]) } }
+                        Button { text: "Open"; glyph: "\uf044"; onClicked: Quickshell.execDetached(["sh", "-c", "umask 077 && mkdir -p -m 700 -- \"$1\" && f=\"$1/theme-overrides.json\"; [ -L \"$f\" ] && exit 1; [ -f \"$f\" ] || printf '{}\\n' > \"$f\"; chmod 600 -- \"$f\" 2>/dev/null; exec xdg-open \"$f\"", "sh", Config.dir]) } }
                     SettingRow { title: "Custom GTK CSS"; desc: "Appended to GTK 3/4 gtk.css whenever the theme is applied."
-                        Button { text: "Edit"; glyph: "\uf044"; onClicked: Quickshell.execDetached(["sh", "-c", "f=\"$HOME/.config/hyprshell/custom-gtk.css\"; [ -f \"$f\" ] || echo '/* your CSS */' > \"$f\"; xdg-open \"$f\""]) } }
+                        Button { text: "Edit"; glyph: "\uf044"; onClicked: Quickshell.execDetached(["sh", "-c", "umask 077 && mkdir -p -m 700 -- \"$1\" && f=\"$1/custom-gtk.css\"; [ -L \"$f\" ] && exit 1; [ -f \"$f\" ] || printf '/* your CSS */\\n' > \"$f\"; chmod 600 -- \"$f\" 2>/dev/null; exec xdg-open \"$f\"", "sh", Config.dir]) } }
                 }
 
                 // ================= Wallpaper =================
@@ -184,7 +184,7 @@ Variants {
                     SettingRow { title: "Slideshow"; desc: "Rotate through wallpapers in the folder."
                         Sw { checked: win.o.slideshow; onToggled: v => win.o.slideshow = v } }
                     SettingRow { title: "Slideshow interval"; desc: win.o.slideshowMinutes + " min"; Sl { value: win.o.slideshowMinutes; max: 120; onMoved: v => win.o.slideshowMinutes = Math.max(1, Math.round(v)) } }
-                    SettingRow { title: "Wallpaper folder"; TextField { width: 260; text: win.o.wallpaperDir; onAccepted: { win.o.wallpaperDir = text; Wallpaper.refresh(); } } }
+                    SettingRow { title: "Wallpaper folder"; TextField { width: 260; text: win.o.wallpaperDir; onAccepted: { if (text.trim().startsWith("/")) { win.o.wallpaperDir = text.trim(); Wallpaper.refresh(); } } } }
                     SettingRow { title: "Wallhaven API key"; desc: "Optional. Needed for NSFW content and your account's settings."
                         TextField { width: 260; echoMode: TextInput.Password; text: win.o.wallhavenApiKey; onAccepted: win.o.wallhavenApiKey = text } }
                     Section { text: "Library (" + Wallpaper.files.length + ")" }
@@ -649,7 +649,10 @@ Variants {
                     SettingRow { title: "Terminal"; TextField { width: 200; text: win.o.terminal; onAccepted: win.o.terminal = text } }
                     SettingRow { title: "Browser"; TextField { width: 200; text: win.o.browser; onAccepted: win.o.browser = text } }
                     SettingRow { title: "File manager"; TextField { width: 200; text: win.o.fileManager; onAccepted: win.o.fileManager = text } }
-                    SettingRow { title: "Web search URL"; desc: "Used by the launcher."; TextField { width: 260; text: win.o.webSearchUrl; onAccepted: win.o.webSearchUrl = text } }
+                    SettingRow { title: "Web search URL"; desc: "Used by the launcher (https:// or http://)."; TextField { width: 260; text: win.o.webSearchUrl; onAccepted: { if (/^https?:\/\//i.test(text.trim())) win.o.webSearchUrl = text.trim(); } } }
+                    Section { text: "Security" }
+                    SettingRow { title: "Lock on suspend"; desc: "Automatically lock the screen before suspending or hibernating."
+                        Sw { checked: win.o.lockOnSuspend; onToggled: v => win.o.lockOnSuspend = v } }
                     Section { text: "Utilities" }
                     SettingRow { title: "Screen recorder"; desc: Recorder.tool ? "Using " + Recorder.tool : "None found. Install wf-recorder (sudo pacman -S wf-recorder)." }
                     SettingRow { title: "Backlight"; desc: Brightness.available ? Brightness.device : "No controllable backlight detected." }

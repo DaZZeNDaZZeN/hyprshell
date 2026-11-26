@@ -19,7 +19,12 @@ Singleton {
     Process {
         running: true
         command: ["sh", "-c", "ls /sys/class/backlight 2>/dev/null | head -n1"]
-        stdout: StdioCollector { onStreamFinished: root.device = text.trim() }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const d = text.trim();
+                root.device = /^[a-zA-Z0-9_.:-]+$/.test(d) ? d : "";
+            }
+        }
     }
     FileView {
         id: maxFile

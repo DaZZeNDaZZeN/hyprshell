@@ -26,6 +26,8 @@ Singleton {
         return "\uf1eb";
     }
 
+    readonly property string wifiHelper: Qt.resolvedUrl("../scripts/wifi-connect.py").toString().replace("file://", "")
+
     function refresh() { devs.running = true; radio.running = true; if (wanted && wifiEnabled) scan(false); }
     function scan(rescan) {
         if (scanning) return;
@@ -35,14 +37,20 @@ Singleton {
     }
     function setWifi(on) { runner.command = ["nmcli", "radio", "wifi", on ? "on" : "off"]; runner.running = true; wifiEnabled = on; }
     function connect(ssid, password) {
+        if (!ssid) return;
         error = "";
-        const c = ["nmcli", "dev", "wifi", "connect", ssid];
-        if (password) c.push("password", password);
-        connector.command = c; connector.running = true;
+        if (connector.running) connector.running = false;
+        const hasPw = !!password;
+        connector.pendingPassword = password || "";
+        connector.stdinEnabled = hasPw;
+        connector.command = hasPw
+            ? ["python3", root.wifiHelper, ssid, "--with-password"]
+            : ["python3", root.wifiHelper, ssid];
+        connector.running = true;
     }
     function disconnectActive() {
         if (root.wifiDevice) {
-            runner.command = ["nmcli", "dev", "disconnect", root.wifiDevice];
+            runner.command = ["nmcli", "dev", "disconnect", "--", root.wifiDevice];
             runner.running = true;
         }
     }
@@ -50,8 +58,16 @@ Singleton {
     Process { id: runner; onExited: refreshTimer.restart() }
     Process {
         id: connector
+        property string pendingPassword: ""
+        onStarted: {
+            if (stdinEnabled) {
+                connector.write(pendingPassword + "\n");
+                pendingPassword = "";
+                connector.stdinEnabled = false;
+            }
+        }
         stderr: StdioCollector { onStreamFinished: if (text.trim()) root.error = text.trim() }
-        onExited: code => { if (code === 0) root.error = ""; refreshTimer.restart(); }
+        onExited: code => { pendingPassword = ""; if (code === 0) root.error = ""; refreshTimer.restart(); }
     }
     Process {
         id: radio

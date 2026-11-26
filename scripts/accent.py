@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """Print the single dominant accent colour of an image as #rrggbb (stdlib + ImageMagick)."""
-import colorsys, subprocess, sys
+import colorsys, os, subprocess, sys
 
-path = sys.argv[1]
+if len(sys.argv) < 2 or not sys.argv[1]:
+    print("#7aa2f7"); sys.exit(0)
+
+path = os.path.realpath(sys.argv[1])
+if not os.path.isfile(path):
+    print("#7aa2f7"); sys.exit(0)
+
 try:
-    raw = subprocess.run(["magick", path + "[0]", "-resize", "64x64", "-depth", "8", "rgb:-"],
-                         capture_output=True, timeout=15).stdout
+    raw = subprocess.run(
+        ["magick", "--", path + "[0]", "-resize", "64x64", "-depth", "8", "rgb:-"],
+        capture_output=True, timeout=15
+    ).stdout
 except Exception:
     print("#7aa2f7"); sys.exit(0)
 

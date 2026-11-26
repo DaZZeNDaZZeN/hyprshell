@@ -14,10 +14,16 @@ Singleton {
     property bool locked: false
     property var registry: ({})     // name -> window, used by the debug `grab` IPC
     function grab(name, file) {
+        if (root.locked) return "locked";
+        if (!name || !Object.prototype.hasOwnProperty.call(registry, name)) return "no such window";
         const w = registry[name];
         if (!w) return "no such window";
         (w.holder ?? w.grabItem).grabToImage(r => r.saveToFile(file));
         return "ok";
+    }
+
+    onLockedChanged: {
+        if (locked) closeImmediate();
     }
 
     function focusedScreen() {
@@ -27,12 +33,14 @@ Singleton {
     }
     property real anchorX: -1
     function open(name, page) {
+        if (root.locked) return;
         if (name === "controlcenter") anchorX = -1;
         screenName = focusedScreen();
         root.page = page ?? "";
         active = name;
     }
     function openAt(name, page, screen, x) {
+        if (root.locked) return;
         const targetScreen = screen || focusedScreen();
         if (active === name && screenName === targetScreen && anchorX >= 0 && Math.abs(anchorX - x) < 28) {
             close();
@@ -49,17 +57,26 @@ Singleton {
     function close() { instantClose = false; active = ""; }
     function closeImmediate() { instantClose = true; active = ""; instantClose = false; }
     function toggle(name, page) {
+        if (root.locked) return;
         if (active === name && screenName === focusedScreen()) close();
         else open(name, page);
     }
-    function isOpen(name, screen) { return active === name && screenName === screen; }
+    function isOpen(name, screen) { return !root.locked && active === name && screenName === screen; }
 
     function dispatchWs(ws) {
-        const arg = typeof ws === "number" ? String(ws) : ("\"" + String(ws) + "\"");
-        Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = " + arg + " })"]);
+        if (root.locked) return;
+        if (typeof ws === "number") {
+            if (!isFinite(ws)) return;
+            Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = " + Math.trunc(ws) + " })"]);
+            return;
+        }
+        const s = String(ws);
+        if (!/^(?:[0-9]+|[+-][0-9]+|e[+-][0-9]+|r[+-][0-9]+|m[+-][0-9]+|name:[a-zA-Z0-9_.-]+|special(?::[a-zA-Z0-9_.-]+)?)$/.test(s)) return;
+        Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = \"" + s + "\" })"]);
     }
 
     function switchWorkspace(ws) {
+        if (root.locked) return;
         if (root.active !== "") {
             root.pendingWs = ws;
             root.closeImmediate();

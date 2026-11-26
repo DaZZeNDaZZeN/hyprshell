@@ -33,7 +33,7 @@ Singleton {
     }
     function refresh() {
         const city = encodeURIComponent(Config.o.weatherCity.trim());
-        proc.command = ["curl", "-sf", "-m", "15", "https://wttr.in/" + city + "?format=j1"];
+        proc.command = ["curl", "--proto", "=https", "--max-redirs", "3", "-sf", "-m", "15", "--", "https://wttr.in/" + city + "?format=j1"];
         proc.running = true;
     }
     Process {

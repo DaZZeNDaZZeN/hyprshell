@@ -15,7 +15,7 @@ Variants {
         required property var modelData
         screen: modelData
         readonly property bool mine: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name === modelData.name : modelData === Quickshell.screens[0]
-        readonly property bool shown: Osd.shown && mine
+        readonly property bool shown: Osd.shown && mine && !(Panels.locked && Osd.kind === "media")
         anchors { bottom: true }
         margins.bottom: 110
         implicitWidth: 420

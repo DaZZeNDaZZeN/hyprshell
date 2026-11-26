@@ -31,13 +31,12 @@ Scope {
         }
         onCompleted: result => {
             root.busy = false;
+            root.buffer = "";
             if (result === PamResult.Success) {
-                root.buffer = "";
                 root.status = "";
                 Panels.locked = false;
             } else {
                 root.status = "Incorrect password";
-                root.buffer = "";
                 root.shakeCount++;
             }
         }
@@ -49,8 +48,14 @@ Scope {
         }
     }
 
-    // Developer safety net: HYPRSHELL_LOCKTEST=1 auto-unlocks after 6 s.
-    Timer { running: Panels.locked && Quickshell.env("HYPRSHELL_LOCKTEST") === "1"; interval: 6000; onTriggered: Panels.locked = false }
+    Connections {
+        target: Panels
+        function onLockedChanged() {
+            root.buffer = "";
+            root.status = "";
+            root.busy = false;
+        }
+    }
 
     WlSessionLock {
         id: lock
@@ -149,7 +154,7 @@ Scope {
                     }
                 }
 
-                // Bottom action bar: Keyboard layout selector & Logout button
+                // Bottom action bar: Keyboard layout selector
                 Row {
                     id: bottomBar
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 36 }
@@ -184,35 +189,6 @@ Scope {
                             onClicked: { Keyboard.refresh(); surf.kbMenuOpen = !surf.kbMenuOpen; field.forceActiveFocus(); }
                         }
                     }
-
-                    Rectangle {
-                        id: logoutBtn
-                        height: 38
-                        width: logoutRow.implicitWidth + 28
-                        radius: 19
-                        color: logoutMa.containsMouse ? Theme.danger : Theme.card
-                        border.width: 1; border.color: logoutMa.containsMouse ? Theme.danger : Theme.border
-                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
-                        Row {
-                            id: logoutRow
-                            anchors.centerIn: parent
-                            spacing: 8
-                            Icon { text: "\uf2f5"; font.pixelSize: 14; tint: logoutMa.containsMouse ? "#ffffff" : Theme.danger }
-                            Label {
-                                text: "Log out"
-                                font.pixelSize: Theme.fsS + 1
-                                font.weight: Font.Medium
-                                color: logoutMa.containsMouse ? "#ffffff" : Theme.text
-                            }
-                        }
-                        MouseArea {
-                            id: logoutMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Actions.logout()
-                        }
-                    }
                 }
 
                 // Keyboard layout popup above bottomBar
@@ -224,7 +200,7 @@ Scope {
                     Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                     width: 200
                     height: lockKbCol.implicitHeight + 12
-                    anchors { bottom: bottomBar.top; bottomMargin: 10; horizontalCenter: parent.horizontalCenter; horizontalCenterOffset: -55 }
+                    anchors { bottom: bottomBar.top; bottomMargin: 10; horizontalCenter: parent.horizontalCenter }
                     radius: Theme.radius
                     color: Theme.card
                     border.width: 1; border.color: Theme.border

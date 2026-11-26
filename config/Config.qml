@@ -14,7 +14,14 @@ Singleton {
     readonly property alias o: adapter
     property bool loaded: false
 
-    function save() { file.writeAdapter(); }
+    function enforcePermissions() {
+        Quickshell.execDetached(["sh", "-c",
+            "umask 077 && mkdir -p -m 700 -- \"$1\" && chmod 700 -- \"$1\" 2>/dev/null; " +
+            "for f in \"$1/config.json\" \"$1/widgets.json\" \"$1/theme-overrides.json\" \"$1/colors.json\"; do " +
+            "[ -f \"$f\" ] && [ ! -L \"$f\" ] && chmod 600 -- \"$f\" 2>/dev/null; done; exit 0",
+            "sh", root.dir]);
+    }
+    function save() { file.writeAdapter(); enforcePermissions(); }
 
     FileView {
         id: file
@@ -22,7 +29,7 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
+        onAdapterUpdated: { writeAdapter(); root.enforcePermissions(); }
         onLoaded: {
             if (adapter.staticTheme && adapter.staticTheme !== "none") {
                 if (adapter.staticTheme === "latte") adapter.lightTheme = "latte";
@@ -146,5 +153,5 @@ Singleton {
         }
     }
 
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", dir])
+    Component.onCompleted: enforcePermissions()
 }

@@ -38,10 +38,9 @@ Singleton {
         const pur = "1" + (sketchy ? "1" : "0") + (nsfw && Config.o.wallhavenApiKey ? "1" : "0");
         let u = "https://wallhaven.cc/api/v1/search?q=" + encodeURIComponent(query) + "&categories=" + cat + "&purity=" + pur
             + "&sorting=" + sorting + "&order=desc&page=" + p;
-        if (sorting === "toplist") u += "&topRange=" + toplistRange;
-        if (atleast) u += "&atleast=" + atleast;
-        if (ratios) u += "&ratios=" + ratios;
-        if (Config.o.wallhavenApiKey) u += "&apikey=" + encodeURIComponent(Config.o.wallhavenApiKey);
+        if (sorting === "toplist") u += "&topRange=" + encodeURIComponent(toplistRange);
+        if (atleast) u += "&atleast=" + encodeURIComponent(atleast);
+        if (ratios) u += "&ratios=" + encodeURIComponent(ratios);
         return u;
     }
     function search() { results = []; model.clear(); page = 1; lastPage = 1; fetch(1); }
@@ -76,19 +75,46 @@ Singleton {
             } catch (e) { error = "Bad response"; }
         };
         xhr.open("GET", url(p));
+        if (Config.o.wallhavenApiKey) {
+            xhr.setRequestHeader("X-API-Key", Config.o.wallhavenApiKey);
+        }
         xhr.send();
     }
 
-    function localPath(item) {
-        const ext = item.path.substring(item.path.lastIndexOf("."));
-        return Config.o.wallpaperDir + "/wallhaven-" + item.id + ext;
+    function safeExt(urlStr) {
+        if (!urlStr || typeof urlStr !== "string") return ".jpg";
+        const clean = urlStr.split(/[?#]/)[0];
+        const m = clean.match(/\.(jpg|jpeg|png|webp|bmp)$/i);
+        return m ? ("." + m[1].toLowerCase()) : ".jpg";
     }
-    function isDownloaded(item) { return Wallpaper.files.indexOf(localPath(item)) >= 0; }
+    function validItem(item) {
+        return !!(item
+            && typeof item.id === "string" && /^[a-zA-Z0-9_-]{1,32}$/.test(item.id)
+            && typeof item.path === "string" && /^https:\/\/(?:[a-zA-Z0-9-]+\.)?wallhaven\.cc\/[^\s'"]+$/i.test(item.path));
+    }
+    function localPath(item) {
+        if (!validItem(item)) return "";
+        return Config.o.wallpaperDir + "/wallhaven-" + item.id + safeExt(item.path);
+    }
+    function isDownloaded(item) {
+        const lp = localPath(item);
+        return lp !== "" && Wallpaper.files.indexOf(lp) >= 0;
+    }
     function download(item, apply) {
-        if (downloading !== "") return;
+        if (downloading !== "" || !validItem(item)) return;
+        const dest = localPath(item);
+        if (!dest || !Config.o.wallpaperDir.startsWith("/")) {
+            error = "Invalid wallpaper destination";
+            return;
+        }
         downloading = item.id;
-        pendingApply = apply ? localPath(item) : "";
-        dl.command = ["sh", "-c", "mkdir -p '" + Config.o.wallpaperDir + "' && curl -sfL -m 120 -o '" + localPath(item) + ".part' '" + item.path + "' && mv '" + localPath(item) + ".part' '" + localPath(item) + "'"];
+        pendingApply = apply ? dest : "";
+        dl.command = [
+            "sh", "-c",
+            "mkdir -p -- \"$1\" && [ ! -L \"$2\" ] && [ ! -L \"$2.part\" ] && " +
+            "curl --proto '=https' -sfL --max-redirs 3 -m 120 -o \"$2.part\" -- \"$3\" && mv -f -- \"$2.part\" \"$2\"",
+            "sh", Config.o.wallpaperDir, dest, item.path
+        ];
         dl.running = true;
     }
     Process {

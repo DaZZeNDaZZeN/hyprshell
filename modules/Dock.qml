@@ -67,12 +67,10 @@ Variants {
                     if (sibling) {
                         return (sibling.wayland?.appId || sibling.lastIpcObject?.class || "").trim();
                     }
+                    return "@pid-" + ipc.pid;
                 }
-                if (ipc.title && ipc.title.trim() !== "") return ipc.title.trim();
-                if (ipc.initialTitle && ipc.initialTitle.trim() !== "") return ipc.initialTitle.trim();
             }
-            if (t.title && t.title.trim() !== "") return t.title.trim();
-            return ht?.address ? ("window-" + ht.address) : "unknown-window";
+            return ht?.address ? ("@window-" + ht.address) : "@unknown-window";
         }
 
         function closeToplevel(t) {
@@ -82,7 +80,9 @@ Variants {
             const addr = ht?.address ?? ht?.lastIpcObject?.address ?? "";
             if (addr) {
                 const hex = String(addr).startsWith("0x") ? String(addr) : ("0x" + String(addr));
-                Hyprland.dispatch("closewindow address:" + hex);
+                if (/^0x[0-9a-fA-F]+$/.test(hex)) {
+                    Hyprland.dispatch("closewindow address:" + hex);
+                }
             }
         }
 
@@ -653,7 +653,11 @@ Variants {
                                     return;
                                 }
                                 if (m.button === Qt.MiddleButton || !item.running) {
-                                    if (item.entry) item.entry.execute(); else Apps.run(item.modelData.id);
+                                    if (item.entry) {
+                                        item.entry.execute();
+                                    } else if (item.modelData.id && !item.modelData.id.startsWith("@") && /^[a-zA-Z0-9._+-]+$/.test(item.modelData.id)) {
+                                        Quickshell.execDetached(["gtk-launch", item.modelData.id]);
+                                    }
                                 } else {
                                     const t = item.modelData.tops;
                                     const i = t.findIndex(x => x.activated);
@@ -666,7 +670,7 @@ Variants {
                             visible: ma.containsMouse && !item.running && win.menuKey === "" && !win.isDragging
                             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: 8 }
                             width: tip.implicitWidth + 20; height: 26; radius: 8; color: Theme.card; border.width: 1; border.color: Theme.border
-                            Label { id: tip; anchors.centerIn: parent; text: item.isLauncher ? "App Launcher" : (item.entry?.name ?? item.modelData.id); font.pixelSize: Theme.fsS + 1 }
+                            Label { id: tip; anchors.centerIn: parent; text: item.isLauncher ? "App Launcher" : (item.entry?.name ?? (item.modelData.tops[0]?.title || item.modelData.id)); font.pixelSize: Theme.fsS + 1 }
                         }
                         // context menu
                         Rectangle {

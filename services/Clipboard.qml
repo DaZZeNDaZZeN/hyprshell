@@ -12,10 +12,19 @@ Singleton {
     property var entries: []        // [{type: "text"|"image", text, image, pinned, time}]
     property bool loaded: false
     property string backend: "ram"  // "kwallet" | "ram"
-    readonly property string ramDir: (Quickshell.env("XDG_RUNTIME_DIR") || ("/dev/shm/hyprshell-" + (Quickshell.env("USER") || "user"))) + "/hyprshell"
-    readonly property string stagingPath: ramDir + "/.clip-staging.json"
+    property string ramDir: {
+        const xdg = Quickshell.env("XDG_RUNTIME_DIR");
+        return (xdg && xdg.startsWith("/")) ? (xdg + "/hyprshell") : "";
+    }
     readonly property string watchScript: Qt.resolvedUrl("../scripts/clip-watch.sh").toString().replace("file://", "")
     readonly property string storeScript: Qt.resolvedUrl("../scripts/clip-store.sh").toString().replace("file://", "")
+
+    function isSafeClipImage(imgPath) {
+        if (!imgPath || !root.ramDir) return false;
+        const prefix = root.ramDir + "/clip/";
+        if (!imgPath.startsWith(prefix)) return false;
+        return /^clip-[0-9a-f]{16}\.png$/.test(imgPath.slice(prefix.length));
+    }
 
     function decodeEscapedUnicode(s) {
         if (!s || !/\\u[0-9a-fA-F]{4}/.test(s)) return s;
@@ -24,12 +33,6 @@ Singleton {
         } catch (e) {
             return s;
         }
-    }
-
-    FileView {
-        id: stagingFile
-        path: root.stagingPath
-        printErrors: false
     }
 
     Process {
@@ -41,10 +44,11 @@ Singleton {
                 try {
                     const res = JSON.parse(text.trim());
                     if (res && res.backend) root.backend = res.backend;
+                    if (res && typeof res.ramDir === "string" && res.ramDir.startsWith("/")) root.ramDir = res.ramDir;
                     const raw = (res && Array.isArray(res.entries)) ? res.entries : [];
                     root.entries = raw.filter(e => {
                         if (!e) return false;
-                        if (e.type === "image") return !!e.image;
+                        if (e.type === "image") return root.isSafeClipImage(e.image);
                         if (!e.text || !e.text.trim()) return false;
                         if (e.text.startsWith("\u0089PNG") || e.text.includes("\ufffd")) return false;
                         if (/^<meta http-equiv="content-type".*<img /.test(e.text)) return false;
@@ -67,7 +71,16 @@ Singleton {
 
     Process {
         id: saveProc
+        property string payload: ""
         command: ["bash", root.storeScript, "save"]
+        onStarted: {
+            if (stdinEnabled) {
+                saveProc.write(payload);
+                payload = "";
+                saveProc.stdinEnabled = false;
+            }
+        }
+        onExited: payload = ""
     }
 
     Timer {
@@ -75,8 +88,9 @@ Singleton {
         interval: 150
         onTriggered: {
             if (!root.loaded || root.backend !== "kwallet") return;
-            stagingFile.setText(JSON.stringify(root.entries));
             if (saveProc.running) saveProc.running = false;
+            saveProc.payload = JSON.stringify(root.entries);
+            saveProc.stdinEnabled = true;
             saveProc.running = true;
         }
     }
@@ -87,9 +101,9 @@ Singleton {
     }
 
     function cleanupImageFile(imgPath) {
-        if (!imgPath || !imgPath.startsWith(root.ramDir + "/clip/")) return;
+        if (!root.isSafeClipImage(imgPath)) return;
         if (root.entries.some(e => e.type === "image" && e.image === imgPath)) return;
-        Quickshell.execDetached(["rm", "-f", imgPath]);
+        Quickshell.execDetached(["rm", "-f", "--", imgPath]);
     }
 
     Process {
@@ -113,7 +127,7 @@ Singleton {
             onRead: line => {
                 let item = null;
                 try { item = JSON.parse(line); } catch (e) { return; }
-                if (item && item.type === "image" && item.image) {
+                if (item && item.type === "image" && root.isSafeClipImage(item.image)) {
                     root.addImage(item.image, item.text || "Copied image");
                 }
             }
@@ -136,7 +150,7 @@ Singleton {
     }
 
     function addImage(imgPath, label) {
-        if (!imgPath) return;
+        if (!root.isSafeClipImage(imgPath)) return;
         const old = root.entries.find(e => e.type === "image" && e.image === imgPath);
         let list = root.entries.filter(e => !(e.type === "image" && e.image === imgPath));
         list.unshift({
@@ -160,7 +174,8 @@ Singleton {
     function copy(t) {
         if (typeof t === "object" && t !== null) {
             if (t.type === "image" && t.image) {
-                Quickshell.execDetached(["sh", "-c", "wl-copy --type image/png < '" + t.image.replace(/'/g, "'\\''") + "'"]);
+                if (!root.isSafeClipImage(t.image)) return;
+                Quickshell.execDetached(["sh", "-c", "[ -f \"$1\" ] && [ ! -L \"$1\" ] && exec wl-copy --type image/png < \"$1\"", "sh", t.image]);
                 return;
             }
             Quickshell.execDetached(["wl-copy", "--", t.text || ""]);

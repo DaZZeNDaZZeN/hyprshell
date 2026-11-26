@@ -255,13 +255,14 @@ Singleton {
         if (player.canSeek) {
             if (player.positionSupported && player.lengthSupported) {
                 player.position = target;
-            } else if (player.dbusName) {
+            } else if (player.dbusName && /^(?:org\.mpris\.MediaPlayer2\.[a-zA-Z0-9_.-]+|:[0-9]+\.[0-9]+)$/.test(player.dbusName)) {
                 const rawTid = player.metadata ? player.metadata["mpris:trackid"] : null;
-                const tid = (rawTid && typeof rawTid === "string" && rawTid.startsWith("/"))
+                const candidateTid = (rawTid && typeof rawTid === "string" && rawTid.startsWith("/"))
                     ? rawTid
                     : ((rawTid && rawTid.path) ? String(rawTid.path) : "/org/mpris/MediaPlayer2/firefox");
+                const tid = /^\/[a-zA-Z0-9_\/.-]*$/.test(candidateTid) ? candidateTid : "/org/mpris/MediaPlayer2/firefox";
                 Quickshell.execDetached([
-                    "busctl", "--user", "call",
+                    "busctl", "--user", "call", "--",
                     player.dbusName,
                     "/org/mpris/MediaPlayer2",
                     "org.mpris.MediaPlayer2.Player",

@@ -32,6 +32,66 @@ Variants {
             return false;
         }
 
+        function safeWebSearchUrl() {
+            const u = (Config.o.webSearchUrl || "").trim();
+            return /^https?:\/\//i.test(u) ? u : "https://duckduckgo.com/?q=";
+        }
+
+        // Safe recursive-descent arithmetic evaluator (no Function/eval dynamic code generation)
+        function safeEvalMath(raw) {
+            const s = raw.replace(/,/g, ".").replace(/\s+/g, "");
+            if (!s || s.length > 128) return NaN;
+            let pos = 0;
+            function parseExpr() {
+                let v = parseTerm();
+                while (pos < s.length && (s[pos] === "+" || s[pos] === "-")) {
+                    const op = s[pos++];
+                    const rhs = parseTerm();
+                    v = op === "+" ? v + rhs : v - rhs;
+                }
+                return v;
+            }
+            function parseTerm() {
+                let v = parsePow();
+                while (pos < s.length && (s[pos] === "*" || s[pos] === "/" || s[pos] === "%")) {
+                    const op = s[pos++];
+                    const rhs = parsePow();
+                    if ((op === "/" || op === "%") && rhs === 0) return NaN;
+                    v = op === "*" ? v * rhs : (op === "/" ? v / rhs : v % rhs);
+                }
+                return v;
+            }
+            function parsePow() {
+                let base = parseUnary();
+                if (pos < s.length && s[pos] === "^") {
+                    pos++;
+                    const exp = parsePow();
+                    if (Math.abs(exp) > 1024) return NaN;
+                    base = Math.pow(base, exp);
+                }
+                return base;
+            }
+            function parseUnary() {
+                if (pos < s.length && (s[pos] === "+" || s[pos] === "-")) {
+                    const sign = s[pos++];
+                    return sign === "-" ? -parseUnary() : parseUnary();
+                }
+                if (pos < s.length && s[pos] === "(") {
+                    pos++;
+                    const v = parseExpr();
+                    if (pos >= s.length || s[pos] !== ")") return NaN;
+                    pos++;
+                    return v;
+                }
+                const start = pos;
+                while (pos < s.length && ((s[pos] >= "0" && s[pos] <= "9") || s[pos] === ".")) pos++;
+                if (pos === start) return NaN;
+                return Number(s.slice(start, pos));
+            }
+            const out = parseExpr();
+            return pos === s.length ? out : NaN;
+        }
+
         Timer {
             id: qalcTimer
             interval: 80
@@ -39,7 +99,7 @@ Variants {
                 if (!win.pendingCalcExpr) return;
                 if (qalcProc.running) qalcProc.running = false;
                 qalcProc.expr = win.pendingCalcExpr;
-                qalcProc.command = ["qalc", "-u8", "-m", "500", "-s", "decimal comma off", win.pendingCalcExpr];
+                qalcProc.command = ["qalc", "-u8", "-m", "500", "-s", "decimal comma off", "--", win.pendingCalcExpr];
                 qalcProc.running = true;
             }
         }
@@ -114,7 +174,8 @@ Variants {
             }
             if (q.startsWith("?")) {
                 const c = q.substring(1).trim();
-                return [{ title: "Search the web for “" + c + "”", sub: Config.o.webSearchUrl, glyph: "\uf002", run: () => Quickshell.execDetached(["xdg-open", Config.o.webSearchUrl + encodeURIComponent(c)]) }];
+                const baseUrl = safeWebSearchUrl();
+                return [{ title: "Search the web for “" + c + "”", sub: baseUrl, glyph: "\uf002", run: () => Quickshell.execDetached(["xdg-open", baseUrl + encodeURIComponent(c)]) }];
             }
             const expr = (q.startsWith("=") ? q.substring(1) : q).trim();
             if (isCalcCandidate(q) && expr !== "") {
@@ -133,13 +194,11 @@ Variants {
                         qalcTimer.restart();
                     }
                     if (/^[0-9+\-*\/().,%^\s]+$/.test(expr) && /[0-9]/.test(expr) && /[+\-*\/%^]/.test(expr)) {
-                        try {
-                            const v = Function("\"use strict\"; return (" + expr.replace(/\^/g, "**").replace(/,/g, ".") + ")")();
-                            if (typeof v === "number" && isFinite(v)) {
-                                const t = String(Math.round(v * 1e10) / 1e10);
-                                out.push({ title: t, sub: "Calculator — Enter to copy", glyph: "\uf1ec", score: 200, run: () => Clipboard.copy(t) });
-                            }
-                        } catch (e) {}
+                        const v = safeEvalMath(expr);
+                        if (typeof v === "number" && isFinite(v)) {
+                            const t = String(Math.round(v * 1e10) / 1e10);
+                            out.push({ title: t, sub: "Calculator — Enter to copy", glyph: "\uf1ec", score: 200, run: () => Clipboard.copy(t) });
+                        }
                     }
                 }
             } else {
@@ -159,7 +218,8 @@ Variants {
             for (const a of actionList) { const s = score(a.title, lq); if (s > 0) out.push(Object.assign({ score: s - 5 }, a)); }
             out.sort((x, y) => y.score - x.score);
             const top = out.slice(0, 40);
-            top.push({ title: "Search the web for “" + q + "”", sub: "Web", glyph: "\uf002", run: () => Quickshell.execDetached(["xdg-open", Config.o.webSearchUrl + encodeURIComponent(q)]) });
+            const baseUrl = safeWebSearchUrl();
+            top.push({ title: "Search the web for “" + q + "”", sub: "Web", glyph: "\uf002", run: () => Quickshell.execDetached(["xdg-open", baseUrl + encodeURIComponent(q)]) });
             return top;
         }
         function update() {

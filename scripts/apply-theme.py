@@ -3,12 +3,41 @@
 
 argv: mode accent bg surface text icon_theme cursor_theme cursor_size sync(0/1)
 """
-import os, re, subprocess, sys, pathlib
+import json, os, re, subprocess, sys, pathlib
 
-mode, accent, bg, surface, text, icon, cursor, csize, sync = sys.argv[1:10]
+if len(sys.argv) < 10:
+    sys.exit(2)
+
+raw_mode, raw_accent, raw_bg, raw_surface, raw_text, raw_icon, raw_cursor, raw_csize, raw_sync = sys.argv[1:10]
 home = pathlib.Path.home()
+mode = "dark" if raw_mode == "dark" else "light"
 dark = mode == "dark"
-icon = icon or ("breeze-dark" if dark else "breeze")
+
+HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def safe_hex(val, fallback):
+    val = (val or "").strip()
+    return val.lower() if HEX_RE.match(val) else fallback
+
+
+def safe_token(val, fallback=""):
+    # Strip control chars, newlines, quotes, and INI/shell metacharacters
+    cleaned = re.sub(r"[\x00-\x1f\x7f\"'\\;\n\r]", "", val or "").strip()
+    return cleaned[:128] if cleaned else fallback
+
+
+accent = safe_hex(raw_accent, "#7aa2f7")
+bg = safe_hex(raw_bg, "#121214" if dark else "#f4f4f6")
+surface = safe_hex(raw_surface, "#1c1c20" if dark else "#ffffff")
+text = safe_hex(raw_text, "#ececf0" if dark else "#1b1b1f")
+icon = safe_token(raw_icon, "breeze-dark" if dark else "breeze")
+cursor = safe_token(raw_cursor, "capitaine-cursors")
+try:
+    csize = str(max(8, min(128, int(raw_csize))))
+except ValueError:
+    csize = "24"
+sync = "1" if raw_sync == "1" else "0"
 
 
 def rgb(h):
@@ -116,13 +145,29 @@ if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         f'hl.config({{general={{col={{active_border="{hexcol(accent,"ee")}",inactive_border="{hexcol(inactive,"aa")}"}}}}}})')
 
 # ---------------- custom shell colours for other tools ----------------
-colors_json = home / ".config/hyprshell/colors.json"
-colors_payload = (
-    '{"mode":"%s","accent":"%s","bg":"%s","surface":"%s","text":"%s","icon":"%s","cursor":"%s","csize":"%s","sync":"%s"}\n'
-    % (mode, accent, bg, surface, text, icon, cursor, csize, sync)
-)
-custom_css = home / ".config/hyprshell/custom-gtk.css"
-extra = custom_css.read_text() if custom_css.exists() else ""
+hs_dir = home / ".config/hyprshell"
+hs_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
+try:
+    hs_dir.chmod(0o700)
+except OSError:
+    pass
+colors_json = hs_dir / "colors.json"
+colors_payload = json.dumps(
+    {
+        "mode": mode,
+        "accent": accent,
+        "bg": bg,
+        "surface": surface,
+        "text": text,
+        "icon": icon,
+        "cursor": cursor,
+        "csize": csize,
+        "sync": sync,
+    },
+    separators=(",", ":"),
+) + "\n"
+custom_css = hs_dir / "custom-gtk.css"
+extra = custom_css.read_text() if custom_css.exists() and not custom_css.is_symlink() else ""
 
 if colors_json.exists() and (home / ".local/share/color-schemes/Hyprshell.colors").exists():
     try:
@@ -133,6 +178,10 @@ if colors_json.exists() and (home / ".local/share/color-schemes/Hyprshell.colors
         pass
 
 write_if_changed(colors_json, colors_payload)
+try:
+    colors_json.chmod(0o600)
+except OSError:
+    pass
 
 if sync != "1":
     flush_procs()
@@ -170,8 +219,8 @@ ini = home / ".config/gtk-3.0/settings.ini"
 if ini.exists():
     s = ini.read_text()
     def setkey(s, k, v):
-        if re.search(rf"^{k}=.*$", s, re.M):
-            return re.sub(rf"^{k}=.*$", f"{k}={v}", s, flags=re.M)
+        if re.search(rf"^{re.escape(k)}=.*$", s, re.M):
+            return re.sub(rf"^{re.escape(k)}=.*$", lambda _: f"{k}={v}", s, flags=re.M)
         return s.rstrip("\n") + f"\n{k}={v}\n"
     s = setkey(s, "gtk-application-prefer-dark-theme", "true" if dark else "false")
     s = setkey(s, "gtk-icon-theme-name", icon)
@@ -368,8 +417,8 @@ for q in ("qt6ct", "qt5ct"):
     if "[Appearance]" not in s:
         s = "[Appearance]\n" + s
     def sk(s, k, v):
-        if re.search(rf"^{k}=.*$", s, re.M):
-            return re.sub(rf"^{k}=.*$", f"{k}={v}", s, flags=re.M)
+        if re.search(rf"^{re.escape(k)}=.*$", s, re.M):
+            return re.sub(rf"^{re.escape(k)}=.*$", lambda _: f"{k}={v}", s, flags=re.M)
         return s.replace("[Appearance]", f"[Appearance]\n{k}={v}", 1)
     # Apply the KColorScheme (.colors) file in qt6ct; qt5ct uses style-colors.conf
     scheme_path = str(kcs_file) if q == "qt6ct" else str(p / "style-colors.conf")

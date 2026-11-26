@@ -74,9 +74,9 @@ def get_monitor_source(preferred=None):
 def start_capture(source):
     pw_target = source[:-8] if source.endswith(".monitor") else source
     for cmd in (
-        ["parec", "--raw", "--format=s16le", f"--rate={RATE}", "--channels=1", "--latency-msec=30", "-d", source],
-        ["pw-cat", "--record", "--raw", "--format=s16", f"--rate={RATE}", "--channels=1", "--latency=30ms", "--target", source, "-P", "stream.capture.sink=true", "-"],
-        ["pw-cat", "--record", "--raw", "--format=s16", f"--rate={RATE}", "--channels=1", "--latency=30ms", "--target", pw_target, "-P", "stream.capture.sink=true", "-"],
+        ["parec", "--raw", "--format=s16le", f"--rate={RATE}", "--channels=1", "--latency-msec=30", f"--device={source}"],
+        ["pw-cat", "--record", "--raw", "--format=s16", f"--rate={RATE}", "--channels=1", "--latency=30ms", f"--target={source}", "-P", "stream.capture.sink=true", "-"],
+        ["pw-cat", "--record", "--raw", "--format=s16", f"--rate={RATE}", "--channels=1", "--latency=30ms", f"--target={pw_target}", "-P", "stream.capture.sink=true", "-"],
         ["pw-cat", "--record", "--raw", "--format=s16", f"--rate={RATE}", "--channels=1", "--latency=30ms", "-"],
     ):
         try:

@@ -512,6 +512,7 @@ Singleton {
             wallpaperMap: root.wallpaperMap
         };
         storeFile.setText(JSON.stringify(payload, null, 2));
+        Config.enforcePermissions();
     }
 
     FileView {

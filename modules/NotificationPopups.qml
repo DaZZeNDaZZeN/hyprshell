@@ -22,7 +22,7 @@ Variants {
         margins { top: Config.o.barEnabled && Config.o.barPosition === "top" && win.top ? 52 : 8; bottom: 8; right: 8; left: 8 }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
-        visible: win.mine && Notifs.popups.length > 0
+        visible: !Panels.locked && win.mine && Notifs.popups.length > 0
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hyprshell-notifications"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

@@ -25,6 +25,23 @@ Rectangle {
         return Math.floor(s / 86400) + "d";
     }
 
+    function safeImageSource(n) {
+        if (!n) return "";
+        if (n.image) {
+            const img = String(n.image).trim();
+            if (img.startsWith("/") || img.startsWith("file://") || img.startsWith("image://")) return img;
+        }
+        return n.appIcon ? Apps.iconFor(n.appIcon) : "";
+    }
+
+    function safeBody(s) {
+        if (!s) return "";
+        // Strip <img> and <a> tags to prevent remote tracking pixel SSRF and link spoofing in StyledText
+        return String(s)
+            .replace(/<\s*img\b[^>]*>/gi, "")
+            .replace(/<\s*\/?\s*a\b[^>]*>/gi, "");
+    }
+
     HoverHandler {
         enabled: root.popupMode
         onHoveredChanged: if (root.notif) root.notif.hovered = hovered
@@ -45,7 +62,7 @@ Rectangle {
                 Image {
                     id: iconImg
                     anchors.fill: parent
-                    source: root.notif ? (root.notif.image ? root.notif.image : (root.notif.appIcon ? Apps.iconFor(root.notif.appIcon) : "")) : ""
+                    source: root.safeImageSource(root.notif)
                     sourceSize: Qt.size(80, 80); fillMode: Image.PreserveAspectFit; smooth: true
                     visible: status === Image.Ready
                 }
@@ -91,7 +108,7 @@ Rectangle {
                 Text {
                     width: parent.width
                     visible: text !== ""
-                    text: root.notif ? root.notif.body : ""
+                    text: root.notif ? root.safeBody(root.notif.body) : ""
                     textFormat: Text.StyledText
                     wrapMode: Text.Wrap
                     maximumLineCount: root.popupMode ? 4 : 6

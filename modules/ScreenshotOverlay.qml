@@ -35,23 +35,22 @@ Variants {
 
         function capture(region) {
             const dir = Config.home + "/Pictures/Screenshots";
-            const outFile = Screenshot.mode === "debug" ? "/tmp/hs-debug.png" : (dir + "/screenshot-" + Screenshot.stamp() + ".png");
+            const outFile = Screenshot.mode === "debug" ? (Screenshot.runtimeDir + "/hs-debug.png") : (dir + "/screenshot-" + Screenshot.stamp() + ".png");
             const k = view.implicitWidth > 0 && view.width > 0 ? (view.implicitWidth / view.width) : 1;
             const cw = Math.max(1, Math.round(win.rw * k));
             const ch = Math.max(1, Math.round(win.rh * k));
             const cx = Math.max(0, Math.round(win.rx * k));
             const cy = Math.max(0, Math.round(win.ry * k));
+            const cropSpec = cw + "x" + ch + "+" + cx + "+" + cy;
+            const mode = Screenshot.mode;
             Screenshot.cancel();
-            let cmd = "mkdir -p '" + dir + "' && ";
-            if (region) {
-                cmd += "magick '" + Screenshot.freezeFile + "' -crop " + cw + "x" + ch + "+" + cx + "+" + cy + " +repage '" + outFile + "'";
-            } else {
-                cmd += "cp '" + Screenshot.freezeFile + "' '" + outFile + "'";
-            }
-            if (Screenshot.mode !== "debug") {
-                cmd += " && wl-copy --type image/png < '" + outFile + "' && notify-send -a Screenshot -i '" + outFile + "' 'Screenshot saved' '" + outFile + "'";
-            }
-            Quickshell.execDetached(["sh", "-c", cmd]);
+            Quickshell.execDetached([
+                "sh", "-c",
+                "umask 077 && mkdir -p -- \"$1\" && [ ! -L \"$3\" ] && " +
+                "if [ \"$5\" = \"1\" ]; then magick -- \"png:$2\" -crop \"$6\" +repage \"png:$3\"; else cp -- \"$2\" \"$3\"; fi && " +
+                "if [ \"$4\" != \"debug\" ]; then wl-copy --type image/png < \"$3\" && notify-send -a Screenshot -i \"$3\" 'Screenshot saved' \"$3\"; fi",
+                "sh", dir, Screenshot.freezeFile, outFile, mode, region ? "1" : "0", cropSpec
+            ]);
         }
 
         onVisibleChanged: {

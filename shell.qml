@@ -38,14 +38,20 @@ ShellRoot {
     // `qs -c hyprshell ipc call shell <function> [args]` — used by Hyprland keybinds
     IpcHandler {
         target: "shell"
-        function toggle(name: string): void { Panels.toggle(name); }
-        function open(name: string, page: string): void { Panels.open(name, page); }
+        function toggle(name: string): void { if (!Panels.locked) Panels.toggle(name); }
+        function open(name: string, page: string): void { if (!Panels.locked) Panels.open(name, page); }
         function close(): void { Panels.close(); }
-        function switchWs(ws: int): void { Panels.switchWorkspace(ws); }
-        function grab(name: string): string { return Panels.grab(name, "/tmp/hs-" + name + ".png"); }
+        function switchWs(ws: int): void { if (!Panels.locked) Panels.switchWorkspace(ws); }
+        function grab(name: string): string {
+            if (Panels.locked) return "locked";
+            if (!/^[a-zA-Z0-9_-]{1,32}$/.test(name)) return "invalid panel name";
+            const runDir = Quickshell.env("XDG_RUNTIME_DIR");
+            if (!runDir || !runDir.startsWith("/")) return "no secure runtime directory";
+            return Panels.grab(name, runDir + "/hyprshell/hs-" + name + ".png");
+        }
         function lock(): void { Actions.lock(); }
-        function screenshot(mode: string): void { Screenshot.start(mode); }
-        function record(): void { Recorder.toggle(); }
+        function screenshot(mode: string): void { if (!Panels.locked) Screenshot.start(mode); }
+        function record(): void { if (!Panels.locked) Recorder.toggle(); }
         function volume(action: string): void {
             if (action === "up") Audio.step(0.05);
             else if (action === "down") Audio.step(-0.05);
@@ -58,6 +64,9 @@ ShellRoot {
             else if (action === "prev") Media.previous();
             else Media.playPause();
         }
-        function wallpaper(action: string): void { if (action === "next") Wallpaper.next(); else Wallpaper.random(); }
+        function wallpaper(action: string): void {
+            if (Panels.locked) return;
+            if (action === "next") Wallpaper.next(); else Wallpaper.random();
+        }
     }
 }

@@ -38,10 +38,21 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { root.ov = JSON.parse(text()); } catch (e) { root.ov = ({}); } }
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(text());
+                root.ov = (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : ({});
+            } catch (e) {
+                root.ov = ({});
+            }
+        }
         onLoadFailed: root.ov = ({})
     }
-    function pick(key, fallback) { return ov[key] !== undefined ? ov[key] : fallback; }
+    function pick(key, fallback) {
+        return (ov && Object.prototype.hasOwnProperty.call(ov, key) && ov[key] !== undefined && ov[key] !== null)
+            ? ov[key]
+            : fallback;
+    }
 
     readonly property color accent: pick("accent",
         Config.o.accentMode === "custom" ? Config.o.customAccent

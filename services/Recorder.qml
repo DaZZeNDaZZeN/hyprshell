@@ -23,6 +23,7 @@ Singleton {
     }
     function toggle() {
         if (recording) { rec.signal(2); return; }
+        if (Panels.locked) return;
         if (!tool) {
             Quickshell.execDetached(["notify-send", "-a", "Screen Recorder", "No recorder installed",
                 "Install one: sudo pacman -S wf-recorder"]);
@@ -30,12 +31,12 @@ Singleton {
         }
         const d = new Date(), pad = n => ("0" + n).slice(-2);
         const name = "recording-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + ".mp4";
-        file = Config.home + "/Videos/Recordings/" + name;
-        let cmd = "mkdir -p ~/Videos/Recordings && ";
-        if (tool === "wf-recorder") cmd += "exec wf-recorder -f '" + file + "'";
-        else if (tool === "wl-screenrec") cmd += "exec wl-screenrec -f '" + file + "'";
-        else cmd += "exec gpu-screen-recorder -w screen -f 60 -o '" + file + "'";
-        rec.command = ["sh", "-c", cmd];
+        const dir = Config.home + "/Videos/Recordings";
+        file = dir + "/" + name;
+        let sub = "exec gpu-screen-recorder -w screen -f 60 -o \"$2\"";
+        if (tool === "wf-recorder") sub = "exec wf-recorder -f \"$2\"";
+        else if (tool === "wl-screenrec") sub = "exec wl-screenrec -f \"$2\"";
+        rec.command = ["sh", "-c", "mkdir -p -- \"$1\" && [ ! -L \"$2\" ] && " + sub, "sh", dir, file];
         rec.running = true;
         recording = true;
     }

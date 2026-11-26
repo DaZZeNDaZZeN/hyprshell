@@ -13,8 +13,13 @@ Singleton {
     readonly property string exts: "\\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' \\)"
 
     function refresh() {
-        lister.command = ["sh", "-c", "mkdir -p '" + Config.o.wallpaperDir + "' && find '" + Config.o.wallpaperDir
-            + "' -maxdepth 2 -type f " + exts + " | sort"];
+        const dir = Config.o.wallpaperDir;
+        if (!dir || !dir.startsWith("/")) return;
+        lister.command = [
+            "sh", "-c",
+            "mkdir -p -- \"$1\" && find \"$1\" -maxdepth 2 -type f " + exts + " | sort",
+            "sh", dir
+        ];
         lister.running = true;
     }
     function apply(path) {
@@ -54,8 +59,15 @@ Singleton {
     Process { id: maker; onExited: root.refresh() }
     function bootstrap() {
         if (files.length) { apply(files[0]); return; }
-        const p = Config.o.wallpaperDir + "/default.png";
-        maker.command = ["sh", "-c", "magick -size 2560x1440 gradient:'#2b2f4a-#6a3a6e' -attenuate 0.3 +noise Gaussian -blur 0x3 -depth 8 png:'" + p + ".part' && mv '" + p + ".part' '" + p + "'"];
+        const dir = Config.o.wallpaperDir;
+        if (!dir || !dir.startsWith("/")) return;
+        const p = dir + "/default.png";
+        maker.command = [
+            "sh", "-c",
+            "mkdir -p -- \"$1\" && [ ! -L \"$2\" ] && [ ! -L \"$2.part\" ] && " +
+            "magick -size 2560x1440 gradient:'#2b2f4a-#6a3a6e' -attenuate 0.3 +noise Gaussian -blur 0x3 -depth 8 \"png:$2.part\" && mv -f -- \"$2.part\" \"$2\"",
+            "sh", dir, p
+        ];
         maker.running = true;
     }
 

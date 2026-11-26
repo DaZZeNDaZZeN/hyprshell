@@ -58,7 +58,7 @@ Variants {
                         id: row
                         required property var modelData
                         required property int index
-                        readonly property bool isImage: row.modelData.type === "image" && !!row.modelData.image
+                        readonly property bool isImage: row.modelData.type === "image" && Clipboard.isSafeClipImage(row.modelData.image)
                         width: list.width
                         height: isImage ? 116 : Math.min(86, Math.max(44, txt.implicitHeight + 24))
                         radius: Theme.radiusS + 2

@@ -64,12 +64,12 @@ Install all required packages using `pacman`:
 sudo pacman -S --needed \
   hyprland xdg-desktop-portal-hyprland hyprcursor \
   quickshell hyprshutdown \
-  pipewire wireplumber playerctl brightnessctl \
-  networkmanager bluez bluez-utils upower \
+  pipewire wireplumber libpulse easyeffects playerctl brightnessctl \
+  networkmanager bluez bluez-utils upower glib2 \
   wl-clipboard grim slurp wf-recorder imagemagick \
   jq curl python libqalculate \
-  breeze breeze-icons breeze-gtk kconfig \
-  noto-fonts noto-fonts-cjk noto-fonts-emoji awesome-terminal-fonts \
+  breeze breeze-icons breeze-gtk kconfig kwallet \
+  noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-meslo-nerd awesome-terminal-fonts \
   kitty firefox dolphin
 ```
 
@@ -101,7 +101,7 @@ Quickshell loads shell configurations from `~/.config/quickshell/<name>`:
 
 ```bash
 mkdir -p ~/.config/quickshell/hyprshell
-cp -r shell.qml config components services modules scripts pam ~/.config/quickshell/hyprshell/
+cp -r shell.qml assets config components services modules scripts pam ~/.config/quickshell/hyprshell/
 chmod +x ~/.config/quickshell/hyprshell/scripts/*.py ~/.config/quickshell/hyprshell/scripts/*.sh
 ```
 
@@ -123,14 +123,31 @@ mkdir -p ~/Pictures/Wallpapers ~/Pictures/Screenshots ~/Videos/Recordings
 
 Place your wallpapers (`jpg`, `jpeg`, `png`, `webp`) inside `~/Pictures/Wallpapers` (or press `Super + Shift + W` after starting the shell to browse and download wallpapers directly from **Wallhaven**).
 
-### Step 5: Start or Reload Hyprland
+### Step 5: Start or Reload Hyprland & Quickshell
 
 - **From a display manager or TTY**: Log into a **Hyprland** session. [`autostart.lua`](./hypr/autostart.lua) will automatically start `qs -c hyprshell`.
 - **From an already running Hyprland session**:
   ```bash
   hyprctl reload
-  pkill -x qs; setsid nohup qs -c hyprshell >/tmp/qs.log 2>&1 </dev/null &
+  qs kill -c hyprshell 2>/dev/null; qs -c hyprshell -d
   ```
+  *(Use `qs log -c hyprshell -f` at any time to follow live Quickshell logs.)*
+
+### Updating / Re-applying Configuration
+
+After pulling updates (`git pull`) or modifying files in `~/hyprshell`, run the following commands to sync the updated shell and Hyprland files and reload everything without overwriting your personal settings in `~/.config/hyprshell/`:
+
+```bash
+cd ~/hyprshell
+rm -rf ~/.config/quickshell/hyprshell
+mkdir -p ~/.config/quickshell/hyprshell ~/.config/hypr
+cp -r shell.qml assets config components services modules scripts pam ~/.config/quickshell/hyprshell/
+chmod +x ~/.config/quickshell/hyprshell/scripts/*.py ~/.config/quickshell/hyprshell/scripts/*.sh
+cp -f hypr/hyprland.lua hypr/variables.lua hypr/keybindings.lua hypr/hardware.lua hypr/beautification.lua hypr/autostart.lua ~/.config/hypr/
+[ -f ~/.config/hypr/hyprshell_colors.lua ] || cp hypr/hyprshell_colors.lua ~/.config/hypr/
+hyprctl reload
+qs kill -c hyprshell 2>/dev/null; qs -c hyprshell -d
+```
 
 ---
 
@@ -139,6 +156,8 @@ Place your wallpapers (`jpg`, `jpeg`, `png`, `webp`) inside `~/Pictures/Wallpape
 ```text
 hyprshell/
 ├── shell.qml                  # Root Quickshell entry point & IPC handler
+├── assets/
+│   └── volume.wav             # Audio feedback sample for volume adjustments
 ├── config/
 │   ├── Config.qml             # Persistent JSON settings (~/.config/hyprshell/config.json)
 │   └── Theme.qml              # Design tokens, static palettes & toolkit sync trigger
@@ -146,11 +165,14 @@ hyprshell/
 ├── services/                  # Background singletons (Audio, Network, Bt, Notifs, Media, etc.)
 ├── modules/                   # Desktop bars, dock, widgets, and overlay panels
 ├── scripts/
+│   ├── accent.py              # Extracts dominant accent color from current wallpaper
 │   ├── apply-theme.py         # Generates KColorScheme (.colors), GTK 3/4 CSS, and Hyprland colors
-│   ├── extract-colors.py      # Extracts dominant accent color from current wallpaper
-│   └── visualizer.py          # Real-time 32-band audio spectrum analyzer for visualizer widgets
+│   ├── clip-store.sh          # Encrypted KWallet / RAM-only clipboard persistence helper
+│   ├── clip-watch.sh          # Wayland clipboard watcher helper (text & PNG)
+│   ├── visualizer.py          # Real-time 32-band audio spectrum analyzer for visualizer widgets
+│   └── wifi-connect.py        # PTY-backed nmcli Wi-Fi connector (stdin passphrase, no argv leak)
 ├── pam/
-│   └── password.conf          # PAM configuration for the lock screen
+│   └── password.conf          # PAM configuration for the lock screen (includes system-auth)
 └── hypr/                      # Hyprland Lua configuration files (~/.config/hypr/)
     ├── hyprland.lua           # Main Hyprland entry point
     ├── variables.lua          # Default apps (kitty, dolphin, firefox) & mainMod (SUPER)
@@ -234,7 +256,7 @@ You can create and open `~/.config/hyprshell/theme-overrides.json` in two ways:
 1. **Via Settings GUI**: Open Settings (`Super + I`) → **Appearance** → **Custom styling** → click **Open** next to **Theme overrides**.
 2. **Via Terminal**:
    ```bash
-   mkdir -p ~/.config/hyprshell
+   umask 077 && mkdir -p -m 700 ~/.config/hyprshell
    ${EDITOR:-nano} ~/.config/hyprshell/theme-overrides.json
    ```
 
@@ -300,7 +322,7 @@ All properties are optional — any key omitted falls back to your active static
 #### Resetting to Default
 To disable custom JSON overrides and return to the GUI settings, replace the file contents with an empty JSON object `{}` or delete `~/.config/hyprshell/theme-overrides.json`:
 ```bash
-echo '{}' > ~/.config/hyprshell/theme-overrides.json
+umask 077 && printf '{}\n' > ~/.config/hyprshell/theme-overrides.json
 ```
 
 ### Exported Palette for External Scripts (`colors.json`)
@@ -308,7 +330,7 @@ echo '{}' > ~/.config/hyprshell/theme-overrides.json
 Whenever the active theme changes, [`scripts/apply-theme.py`](./scripts/apply-theme.py) writes the resolved palette to **`~/.config/hyprshell/colors.json`**:
 
 ```json
-{"mode":"dark","accent":"#7aa2f7","bg":"#1a1b26","surface":"#24283b","text":"#c0caf5"}
+{"mode":"dark","accent":"#7aa2f7","bg":"#1a1b26","surface":"#24283b","text":"#c0caf5","icon":"breeze-dark","cursor":"capitaine-cursors","csize":"24","sync":"1"}
 ```
 
 You can read this file from external scripts or tools (e.g., `jq` in terminal/bar scripts) to match your active Hyprshell palette.
