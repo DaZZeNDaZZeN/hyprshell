@@ -377,26 +377,43 @@ Variants {
                     ListView {
                         Layout.fillWidth: true; Layout.fillHeight: true
                         clip: true; spacing: 4
-                        model: win.visible && Bt.on ? Bt.devices.slice().sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired)) : []
+                        model: win.visible && Bt.on ? Bt.devices.slice().sort((a, b) =>
+                            (Bt.isEffectivelyConnected(b) - Bt.isEffectivelyConnected(a))
+                            || ((Bt.isPairing(b) || Bt.isConnecting(b)) - (Bt.isPairing(a) || Bt.isConnecting(a)))
+                            || (b.paired - a.paired)
+                        ) : []
                         boundsBehavior: Flickable.StopAtBounds
                         delegate: Rectangle {
                             id: drow
                             required property var modelData
+                            readonly property bool devConnected: Bt.isEffectivelyConnected(modelData)
+                            readonly property bool devBusy: Bt.isPairing(modelData) || Bt.isConnecting(modelData)
                             width: ListView.view.width; height: 52; radius: Theme.radiusS + 2
-                            color: modelData.connected ? Theme.accentDim : (dm.containsMouse ? Theme.surface2 : "transparent")
+                            color: devConnected ? Theme.accentDim : ((devBusy || dm.containsMouse) ? Theme.surface2 : "transparent")
                             Behavior on color { ColorAnimation { duration: Theme.animFast } }
                             Row { x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 12
-                                Icon { text: Bt.deviceIcon(modelData); tint: modelData.connected ? Theme.accent : Theme.text }
+                                Icon { text: Bt.deviceIcon(modelData); tint: (devConnected || devBusy) ? Theme.accent : Theme.text }
                                 Column {
-                                    Label { text: modelData.name || modelData.address; width: 230; font.weight: modelData.connected ? Font.DemiBold : Font.Normal }
-                                    Label { text: modelData.connected ? "Connected" + (modelData.batteryAvailable ? " · " + Math.round(modelData.battery * 100) + "%" : "") : (modelData.paired ? "Paired" : "Available"); color: Theme.subtext; font.pixelSize: Theme.fsS }
+                                    Label { text: modelData.name || modelData.address; width: 230; font.weight: devConnected ? Font.DemiBold : Font.Normal }
+                                    Label {
+                                        text: devConnected
+                                            ? ("Connected" + (modelData.batteryAvailable ? " · " + Math.round(modelData.battery * 100) + "%" : ""))
+                                            : (Bt.isPairing(modelData)
+                                                ? "Pairing…"
+                                                : (Bt.isConnecting(modelData)
+                                                    ? "Connecting…"
+                                                    : (modelData.paired ? "Paired" : "Available")))
+                                        color: devBusy ? Theme.accent : Theme.subtext
+                                        font.pixelSize: Theme.fsS
+                                    }
                                 } }
-                            IconButton { visible: modelData.paired; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                                glyph: "\uf1f8"; size: 28; iconSize: 11; onClicked: modelData.forget() }
+                            IconButton { visible: modelData.paired && !devBusy; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                glyph: "\uf1f8"; size: 28; iconSize: 11; onClicked: Bt.forgetDevice(modelData) }
                             MouseArea { id: dm; anchors { fill: parent; rightMargin: 44 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { if (modelData.connected) modelData.disconnect(); else if (modelData.paired) modelData.connect(); else modelData.pair(); } }
+                                onClicked: Bt.activateDevice(modelData) }
                         }
                     }
+                    Label { visible: Bt.error !== ""; Layout.fillWidth: true; text: Bt.error; color: Theme.danger; font.pixelSize: Theme.fsS; wrapMode: Text.Wrap; maximumLineCount: 2 }
                 }
             }
 
