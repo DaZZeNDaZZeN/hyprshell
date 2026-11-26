@@ -33,6 +33,105 @@ Singleton {
     property int gridSize: 10
     property string inspectorSide: "right" // "right" | "left"
 
+    // Undo / Redo history for the currently edited preset
+    property var _undoStack: []
+    property var _redoStack: []
+    property string _historyPresetId: ""
+    property double _lastCoalesceTime: 0
+    property string _lastCoalesceKey: ""
+    readonly property bool canUndo: _undoStack.length > 0
+    readonly property bool canRedo: _redoStack.length > 0
+
+    onEditingPresetIdChanged: {
+        if (_historyPresetId !== editingPresetId) {
+            _historyPresetId = editingPresetId;
+            _undoStack = [];
+            _redoStack = [];
+            _lastCoalesceKey = "";
+            _lastCoalesceTime = 0;
+        }
+    }
+
+    function _snapshotCurrentWidgets() {
+        const pid = root.presets[root.editingPresetId] ? root.editingPresetId : "default";
+        return JSON.parse(JSON.stringify(root.presets[pid]?.widgets ?? []));
+    }
+
+    function _recordHistory(coalesceKey) {
+        const pid = root.presets[root.editingPresetId] ? root.editingPresetId : "default";
+        if (root._historyPresetId !== pid) {
+            root._historyPresetId = pid;
+            root._undoStack = [];
+            root._redoStack = [];
+        }
+        const now = Date.now();
+        if (coalesceKey && coalesceKey === root._lastCoalesceKey && (now - root._lastCoalesceTime) < 500) {
+            root._lastCoalesceTime = now;
+            return;
+        }
+        root._lastCoalesceKey = coalesceKey || "";
+        root._lastCoalesceTime = now;
+        const stack = root._undoStack.slice();
+        stack.push({
+            presetId: pid,
+            selectedId: root.selectedWidgetId,
+            widgets: _snapshotCurrentWidgets()
+        });
+        if (stack.length > 50) stack.shift();
+        root._undoStack = stack;
+        root._redoStack = [];
+    }
+
+    function undo() {
+        if (root._undoStack.length === 0) return false;
+        const pid = root.presets[root.editingPresetId] ? root.editingPresetId : "default";
+        const stack = root._undoStack.slice();
+        const prev = stack.pop();
+        if (!prev || !root.presets[prev.presetId]) return false;
+        const redo = root._redoStack.slice();
+        redo.push({
+            presetId: pid,
+            selectedId: root.selectedWidgetId,
+            widgets: _snapshotCurrentWidgets()
+        });
+        root._undoStack = stack;
+        root._redoStack = redo;
+        root._lastCoalesceKey = "";
+        const next = Object.assign({}, root.presets);
+        next[prev.presetId] = Object.assign({}, next[prev.presetId], { widgets: prev.widgets });
+        root.presets = next;
+        root.editingPresetId = prev.presetId;
+        root.selectedWidgetId = prev.selectedId || "";
+        root.revision++;
+        save();
+        return true;
+    }
+
+    function redo() {
+        if (root._redoStack.length === 0) return false;
+        const pid = root.presets[root.editingPresetId] ? root.editingPresetId : "default";
+        const redo = root._redoStack.slice();
+        const nxt = redo.pop();
+        if (!nxt || !root.presets[nxt.presetId]) return false;
+        const stack = root._undoStack.slice();
+        stack.push({
+            presetId: pid,
+            selectedId: root.selectedWidgetId,
+            widgets: _snapshotCurrentWidgets()
+        });
+        root._undoStack = stack;
+        root._redoStack = redo;
+        root._lastCoalesceKey = "";
+        const next = Object.assign({}, root.presets);
+        next[nxt.presetId] = Object.assign({}, next[nxt.presetId], { widgets: nxt.widgets });
+        root.presets = next;
+        root.editingPresetId = nxt.presetId;
+        root.selectedWidgetId = nxt.selectedId || "";
+        root.revision++;
+        save();
+        return true;
+    }
+
     // Catalog of all 11 supported widget types
     readonly property var widgetTypes: [
         { type: "digital-clock", label: "Digital Clock", glyph: "\uf017", desc: "Time & date with custom format strings" },
@@ -157,6 +256,7 @@ Singleton {
         const base = {
             id: "w-" + type + "-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
             type: type,
+            name: "",
             x: 380 + off,
             y: 80 + off,
             width: 300,
@@ -425,6 +525,7 @@ Singleton {
     }
 
     function addWidget(type) {
+        _recordHistory("");
         const pid = root.presets[root.editingPresetId] ? root.editingPresetId : "default";
         const curList = (root.presets[pid]?.widgets ?? []).slice();
         const w = createWidgetTemplate(type, curList.length);
@@ -438,11 +539,13 @@ Singleton {
         return w.id;
     }
 
-    function updateWidget(widgetId, patch) {
+    function updateWidget(widgetId, patch, coalesceKey) {
         const pid = root.presets[root.editingPresetId] ? root.editingPresetId : "default";
         const curList = (root.presets[pid]?.widgets ?? []).slice();
         const idx = curList.findIndex(w => w && w.id === widgetId);
         if (idx < 0) return;
+        const autoKey = coalesceKey !== undefined ? coalesceKey : ("patch:" + widgetId + ":" + Object.keys(patch || {}).sort().join(","));
+        _recordHistory(autoKey);
         curList[idx] = Object.assign({}, curList[idx], patch);
         const next = Object.assign({}, root.presets);
         next[pid] = Object.assign({}, next[pid], { widgets: curList });
@@ -453,7 +556,10 @@ Singleton {
 
     function deleteWidget(widgetId) {
         const pid = root.presets[root.editingPresetId] ? root.editingPresetId : "default";
-        const curList = (root.presets[pid]?.widgets ?? []).filter(w => w && w.id !== widgetId);
+        const origList = root.presets[pid]?.widgets ?? [];
+        if (!origList.some(w => w && w.id === widgetId)) return;
+        _recordHistory("");
+        const curList = origList.filter(w => w && w.id !== widgetId);
         const next = Object.assign({}, root.presets);
         next[pid] = Object.assign({}, next[pid], { widgets: curList });
         root.presets = next;
@@ -469,8 +575,13 @@ Singleton {
         const curList = (root.presets[pid]?.widgets ?? []).slice();
         const orig = curList.find(w => w && w.id === widgetId);
         if (!orig) return;
+        _recordHistory("");
         const copy = JSON.parse(JSON.stringify(orig));
         copy.id = "w-" + copy.type + "-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+        if (copy.name && String(copy.name).trim() !== "") {
+            const trimmed = String(copy.name).trim();
+            copy.name = trimmed.endsWith(" (Copy)") ? trimmed : (trimmed + " (Copy)");
+        }
         copy.x = (copy.x || 40) + 28;
         copy.y = (copy.y || 60) + 28;
         curList.push(copy);
@@ -482,9 +593,38 @@ Singleton {
         save();
     }
 
+    function reorderWidget(fromIdx, toIdx) {
+        const pid = root.presets[root.editingPresetId] ? root.editingPresetId : "default";
+        const curList = (root.presets[pid]?.widgets ?? []).slice();
+        if (fromIdx < 0 || toIdx < 0 || fromIdx >= curList.length || toIdx >= curList.length || fromIdx === toIdx) return;
+        _recordHistory("");
+        const [moved] = curList.splice(fromIdx, 1);
+        curList.splice(toIdx, 0, moved);
+        const next = Object.assign({}, root.presets);
+        next[pid] = Object.assign({}, next[pid], { widgets: curList });
+        root.presets = next;
+        root.revision++;
+        save();
+    }
+
+    function moveWidgetLayer(widgetId, action) {
+        const pid = root.presets[root.editingPresetId] ? root.editingPresetId : "default";
+        const curList = (root.presets[pid]?.widgets ?? []).slice();
+        const idx = curList.findIndex(w => w && w.id === widgetId);
+        if (idx < 0 || curList.length < 2) return;
+        let targetIdx = idx;
+        if (action === "front") targetIdx = curList.length - 1;
+        else if (action === "forward") targetIdx = Math.min(curList.length - 1, idx + 1);
+        else if (action === "backward") targetIdx = Math.max(0, idx - 1);
+        else if (action === "back") targetIdx = 0;
+        if (targetIdx === idx) return;
+        reorderWidget(idx, targetIdx);
+    }
+
     function applyColorToPreset(presetId, colorHex) {
         const pid = root.presets[presetId] ? presetId : root.editingPresetId;
         if (!root.presets[pid]) return;
+        _recordHistory("");
         const curList = (root.presets[pid].widgets || []).map(w => Object.assign({}, w, { customColor: colorHex }));
         const next = Object.assign({}, root.presets);
         next[pid] = Object.assign({}, next[pid], { widgets: curList });
@@ -512,7 +652,6 @@ Singleton {
             wallpaperMap: root.wallpaperMap
         };
         storeFile.setText(JSON.stringify(payload, null, 2));
-        Config.enforcePermissions();
     }
 
     FileView {

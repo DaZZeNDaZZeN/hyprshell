@@ -1,7 +1,9 @@
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import Quickshell.Widgets
 import QtQuick
+import QtQuick.Effects
 import qs.config
 import qs.components
 import qs.services
@@ -182,13 +184,32 @@ Variants {
                                     border.color: modelData.activated ? Theme.accent : Theme.border
                                     clip: true
 
-                                    ScreencopyView {
-                                        id: wsScv
+                                    ClippingRectangle {
                                         anchors.fill: parent
                                         anchors.margins: 1
-                                        captureSource: win.open ? miniWin.modelData.wayland : null
-                                        live: false
-                                        constraintSize: Qt.size(220, 140)
+                                        radius: 3
+                                        color: "transparent"
+
+                                        ScreencopyView {
+                                            id: wsScv
+                                            width: Math.max(1, parent.width * 2)
+                                            height: Math.max(1, parent.height * 2)
+                                            captureSource: win.open ? miniWin.modelData.wayland : null
+                                            live: false
+                                            constraintSize: Qt.size(440, 280)
+                                            layer.enabled: true
+                                            layer.smooth: true
+                                            layer.mipmap: true
+                                            visible: false
+                                        }
+                                        MultiEffect {
+                                            anchors.fill: parent
+                                            source: wsScv
+                                            autoPaddingEnabled: false
+                                            blurEnabled: Config.o.previewBlur > 0.001
+                                            blurMax: 14
+                                            blur: Math.max(0, Math.min(1, Config.o.previewBlur))
+                                        }
                                     }
 
                                     // App icon + title pill at bottom of window miniature

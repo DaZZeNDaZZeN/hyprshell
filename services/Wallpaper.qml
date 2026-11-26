@@ -5,12 +5,36 @@ import Quickshell.Io
 import QtQuick
 import qs.config
 
-// Wallpaper management: apply, list, slideshow, and accent extraction.
+// Wallpaper management: apply, list, slideshow, per-wallpaper custom accent colors, and dominant accent extraction.
 Singleton {
     id: root
     property var files: []
     readonly property string current: Config.o.wallpaper
     readonly property string exts: "\\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' \\)"
+
+    property string _extractTarget: ""
+    property bool _extractAssignCustom: false
+
+    function customAccentFor(wp) {
+        if (!wp) return "";
+        const map = Config.wallpaperAccents;
+        const c = (map && map[wp]) ? String(map[wp]) : "";
+        return /^#[0-9a-fA-F]{6}$/.test(c) ? c : "";
+    }
+
+    function setCustomAccent(wp, hexColor) {
+        if (!wp) return;
+        const next = Object.assign({}, Config.wallpaperAccents || ({}));
+        const clean = (hexColor || "").trim();
+        if (clean === "") {
+            delete next[wp];
+        } else if (/^#[0-9a-fA-F]{6}$/.test(clean)) {
+            next[wp] = clean.toLowerCase();
+        } else {
+            return;
+        }
+        Config.o.wallpaperAccentsJson = JSON.stringify(next);
+    }
 
     function refresh() {
         const dir = Config.o.wallpaperDir;
@@ -22,15 +46,29 @@ Singleton {
         ];
         lister.running = true;
     }
+
     function apply(path) {
         if (!path) return;
         Config.o.wallpaper = path;
-        extract(path);
+        const cached = (Config.wallpaperExtracted && Config.wallpaperExtracted[path])
+            ? String(Config.wallpaperExtracted[path])
+            : "";
+        if (/^#[0-9a-fA-F]{6}$/.test(cached)) {
+            Config.o.wallpaperAccent = cached;
+        } else {
+            extract(path);
+        }
     }
-    function extract(path) {
+
+    function extract(path, assignAsCustom) {
+        if (!path) return;
+        if (extractor.running) extractor.running = false;
+        root._extractTarget = path;
+        root._extractAssignCustom = !!assignAsCustom;
         extractor.command = ["python3", Quickshell.shellDir + "/scripts/accent.py", path];
         extractor.running = true;
     }
+
     function random() {
         if (!files.length) return;
         const others = files.filter(f => f !== current);
@@ -53,7 +91,28 @@ Singleton {
     }
     Process {
         id: extractor
-        stdout: StdioCollector { onStreamFinished: { const c = text.trim(); if (/^#[0-9a-f]{6}$/i.test(c)) Config.o.wallpaperAccent = c; } }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const c = text.trim().toLowerCase();
+                if (/^#[0-9a-f]{6}$/.test(c)) {
+                    const target = root._extractTarget || Config.o.wallpaper;
+                    if (target) {
+                        const nextExt = Object.assign({}, Config.wallpaperExtracted || ({}));
+                        nextExt[target] = c;
+                        Config.o.wallpaperExtractedJson = JSON.stringify(nextExt);
+                        if (target === Config.o.wallpaper) {
+                            Config.o.wallpaperAccent = c;
+                        }
+                        if (root._extractAssignCustom) {
+                            root.setCustomAccent(target, c);
+                        }
+                    } else {
+                        Config.o.wallpaperAccent = c;
+                    }
+                }
+                root._extractAssignCustom = false;
+            }
+        }
     }
     // Generates a neutral default wallpaper on first run so the shell never starts empty.
     Process { id: maker; onExited: root.refresh() }
@@ -83,7 +142,10 @@ Singleton {
         function onLoadedChanged() {
             if (!Config.loaded) return;
             root.refresh();
-            if (Config.o.wallpaper && !Config.o.wallpaperAccent) root.extract(Config.o.wallpaper);
+            if (Config.o.wallpaper) {
+                const cached = Config.wallpaperExtracted ? Config.wallpaperExtracted[Config.o.wallpaper] : "";
+                if (!cached) root.extract(Config.o.wallpaper);
+            }
         }
     }
 }

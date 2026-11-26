@@ -54,9 +54,24 @@ Singleton {
             : fallback;
     }
 
+    readonly property string currentWpCustomAccent: {
+        const wp = Config.o.wallpaper;
+        const map = Config.wallpaperAccents;
+        const c = (wp && map && map[wp]) ? String(map[wp]) : "";
+        return /^#[0-9a-fA-F]{6}$/.test(c) ? c : "";
+    }
+    readonly property string currentWpExtractedAccent: {
+        const wp = Config.o.wallpaper;
+        const map = Config.wallpaperExtracted;
+        const c = (wp && map && map[wp]) ? String(map[wp]) : "";
+        return /^#[0-9a-fA-F]{6}$/.test(c) ? c : "";
+    }
+    readonly property color defaultAppearanceAccent: Config.o.accentMode === "custom"
+        ? Config.o.customAccent
+        : (currentWpExtractedAccent || Config.o.wallpaperAccent || (st ? st.accent : "#7aa2f7"))
+
     readonly property color accent: pick("accent",
-        Config.o.accentMode === "custom" ? Config.o.customAccent
-        : (Config.o.wallpaperAccent || (st ? st.accent : "#7aa2f7")))
+        currentWpCustomAccent !== "" ? currentWpCustomAccent : hex(defaultAppearanceAccent))
     readonly property color onAccent: luminance(accent) > 0.5 ? "#111111" : "#ffffff"
     readonly property color accentDim: Qt.rgba(accent.r, accent.g, accent.b, 0.18)
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.32)

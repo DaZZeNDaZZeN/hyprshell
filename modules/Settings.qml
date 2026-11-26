@@ -108,26 +108,42 @@ Variants {
                             Repeater { model: Theme.lightThemes
                                 delegate: Chip { required property var modelData; text: modelData === "none" ? "Neutral" : modelData; active: win.o.lightTheme === modelData
                                     onClicked: { win.o.lightTheme = modelData; win.o.themeMode = "light"; } } } } }
-                    Section { text: "Accent color" }
-                    SettingRow { title: "Source"; desc: "Extract one dominant color from the wallpaper, or choose your own."
+                    Section { text: "Default accent color" }
+                    SettingRow { title: "Default source"; desc: "Default accent used when the active wallpaper does not define its own custom accent color."
                         Segmented { options: [{ label: "From wallpaper", value: "wallpaper" }, { label: "Custom", value: "custom" }]; current: win.o.accentMode; onPicked: v => win.o.accentMode = v } }
-                    SettingRow { title: "Current accent"; desc: Theme.hex(Theme.accent)
+                    SettingRow {
+                        title: "Active accent"
+                        desc: Theme.currentWpCustomAccent !== ""
+                            ? (Theme.hex(Theme.accent) + " · Custom accent for current wallpaper (Appearance default: " + Theme.hex(Theme.defaultAppearanceAccent) + ")")
+                            : (Theme.hex(Theme.accent) + " · Following Appearance default")
                         Rectangle { width: 40; height: 28; radius: 8; color: Theme.accent; border.width: 1; border.color: Theme.border }
-                        Button { text: "Re-extract"; glyph: "\uf021"; onClicked: Wallpaper.extract(Config.o.wallpaper) } }
-                    SettingRow { title: "Custom accent"; desc: "Used when the source is Custom. Hex like #7aa2f7."
+                        Button {
+                            visible: Theme.currentWpCustomAccent !== ""
+                            text: "Reset wallpaper accent"
+                            glyph: "\uf0e2"
+                            onClicked: Wallpaper.setCustomAccent(Wallpaper.current, "")
+                        }
+                        Button { text: "Re-extract"; glyph: "\uf021"; onClicked: Wallpaper.extract(Config.o.wallpaper) }
+                    }
+                    SettingRow { title: "Default custom accent"; desc: "Used when Default source is Custom and the wallpaper has no custom accent. Hex like #7aa2f7."
                         Row { spacing: 6
                             Repeater { model: ["#7aa2f7", "#f7768e", "#9ece6a", "#e0af68", "#bb9af7", "#7dcfff", "#ff9e64", "#ebbcba"]
                                 delegate: Rectangle { required property var modelData; width: 24; height: 24; radius: 12; color: modelData
                                     border.width: win.o.customAccent === modelData ? 2 : 0; border.color: Theme.text
                                     scale: sw.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: Theme.animFast } }
                                     MouseArea { id: sw; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { win.o.customAccent = modelData; win.o.accentMode = "custom"; } } } }
-                            TextField { width: 100; height: 30; text: win.o.customAccent; onAccepted: { if (/^#[0-9a-fA-F]{6}$/.test(text)) { win.o.customAccent = text; win.o.accentMode = "custom"; } } } } }
+                            TextField { width: 100; height: 30; text: win.o.customAccent; onAccepted: { if (/^#[0-9a-fA-F]{6}$/.test(text.trim())) { win.o.customAccent = text.trim().toLowerCase(); win.o.accentMode = "custom"; } } } } }
                     Section { text: "Style" }
                     SettingRow { title: "Corner radius"; desc: win.o.radius + " px"; Sl { value: win.o.radius; max: 28; onMoved: v => win.o.radius = Math.round(v) } }
                     SettingRow { title: "Panel opacity"; desc: Math.round(win.o.panelOpacity * 100) + "% (popups & overlays)"; Sl { value: win.o.panelOpacity - 0.1; max: 0.9; onMoved: v => win.o.panelOpacity = Math.round((v + 0.1) * 100) / 100 } }
                     SettingRow { title: "Top bar opacity"; desc: Math.round(win.o.barOpacity * 100) + "%"; Sl { value: win.o.barOpacity - 0.1; max: 0.9; onMoved: v => win.o.barOpacity = Math.round((v + 0.1) * 100) / 100 } }
                     SettingRow { title: "Dock opacity"; desc: Math.round(win.o.dockOpacity * 100) + "%"; Sl { value: win.o.dockOpacity - 0.1; max: 0.9; onMoved: v => win.o.dockOpacity = Math.round((v + 0.1) * 100) / 100 } }
                     SettingRow { title: "Desktop widgets opacity"; desc: Math.round(win.o.widgetsOpacity * 100) + "%"; Sl { value: win.o.widgetsOpacity - 0.1; max: 0.9; onMoved: v => win.o.widgetsOpacity = Math.round((v + 0.1) * 100) / 100 } }
+                    SettingRow {
+                        title: "Window preview blur"
+                        desc: (win.o.previewBlur <= 0.005 ? "Off (anti-aliased only)" : Math.round(win.o.previewBlur * 100) + "%") + " · Dock & Workspace Switcher miniatures"
+                        Sl { value: win.o.previewBlur; max: 1.0; onMoved: v => win.o.previewBlur = Math.round(v * 100) / 100 }
+                    }
                     SettingRow { title: "Animation speed"; desc: win.o.animSpeed <= 0.01 ? "Off" : win.o.animSpeed.toFixed(1) + "×"; Sl { value: win.o.animSpeed; max: 2; onMoved: v => win.o.animSpeed = Math.round(v * 10) / 10 } }
                     SettingRow { title: "Font family"; TextField { width: 200; text: win.o.fontFamily; onAccepted: win.o.fontFamily = text } }
                     SettingRow { title: "Font size"; desc: Math.round(win.o.fontScale * 100) + "%"; Sl { value: win.o.fontScale - 0.8; max: 0.6; onMoved: v => win.o.fontScale = Math.round((v + 0.8) * 20) / 20 } }
@@ -179,6 +195,73 @@ Variants {
                             }
                         }
                     }
+                    SettingRow {
+                        title: "Accent color for current wallpaper"
+                        readonly property string wpHex: Wallpaper.customAccentFor(Wallpaper.current)
+                        desc: wpHex !== ""
+                            ? ("Custom for this wallpaper: " + wpHex)
+                            : ("Not set — using Appearance default (" + Theme.hex(Theme.defaultAppearanceAccent) + ")")
+                        Column {
+                            spacing: 6
+                            Row {
+                                spacing: 6
+                                Chip {
+                                    implicitHeight: 26
+                                    text: "Default"
+                                    active: Wallpaper.customAccentFor(Wallpaper.current) === ""
+                                    onClicked: Wallpaper.setCustomAccent(Wallpaper.current, "")
+                                }
+                                Chip {
+                                    implicitHeight: 26
+                                    glyph: "\uf1fb"
+                                    text: "Extract from image"
+                                    onClicked: Wallpaper.extract(Wallpaper.current, true)
+                                }
+                                TextField {
+                                    id: wpAccentInput
+                                    width: 100; height: 28
+                                    placeholder: "#7aa2f7"
+                                    text: Wallpaper.customAccentFor(Wallpaper.current)
+                                    onAccepted: {
+                                        const v = text.trim();
+                                        if (v === "" || /^#[0-9a-fA-F]{6}$/.test(v))
+                                            Wallpaper.setCustomAccent(Wallpaper.current, v);
+                                    }
+                                }
+                                Button {
+                                    text: "Set"
+                                    implicitHeight: 28
+                                    onClicked: {
+                                        const v = wpAccentInput.text.trim();
+                                        if (v === "" || /^#[0-9a-fA-F]{6}$/.test(v))
+                                            Wallpaper.setCustomAccent(Wallpaper.current, v);
+                                    }
+                                }
+                            }
+                            Row {
+                                spacing: 6
+                                Repeater {
+                                    model: ["#7aa2f7", "#f7768e", "#9ece6a", "#e0af68", "#bb9af7", "#7dcfff", "#ff9e64", "#ebbcba", "#58c27d", "#88c0d0"]
+                                    delegate: Rectangle {
+                                        required property string modelData
+                                        readonly property bool isCur: Wallpaper.customAccentFor(Wallpaper.current).toLowerCase() === modelData.toLowerCase()
+                                        width: 22; height: 22; radius: 11; color: modelData
+                                        border.width: isCur ? 2.5 : 1
+                                        border.color: isCur ? Theme.text : Theme.border
+                                        scale: wpSwMa.containsMouse ? 1.15 : 1
+                                        Behavior on scale { NumberAnimation { duration: Theme.animFast } }
+                                        MouseArea {
+                                            id: wpSwMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: Wallpaper.setCustomAccent(Wallpaper.current, modelData)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Section { text: "Behaviour" }
                     SettingRow { title: "Fill mode"; Segmented { options: [{ label: "Crop", value: "crop" }, { label: "Fit", value: "fit" }, { label: "Stretch", value: "stretch" }]; current: win.o.wallpaperFill; onPicked: v => win.o.wallpaperFill = v } }
                     SettingRow { title: "Slideshow"; desc: "Rotate through wallpapers in the folder."
@@ -199,6 +282,14 @@ Variants {
                                 border.width: cur ? 3 : 0; border.color: Theme.accent
                                 scale: wm.containsMouse ? 1.04 : 1; Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                                 Image { anchors.fill: parent; source: "file://" + modelData; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(300, 184); asynchronous: true; cache: false }
+                                Rectangle {
+                                    readonly property string cAcc: Wallpaper.customAccentFor(modelData)
+                                    visible: cAcc !== ""
+                                    anchors { right: parent.right; top: parent.top; margins: 6 }
+                                    width: 14; height: 14; radius: 7
+                                    color: cAcc !== "" ? cAcc : "transparent"
+                                    border.width: 1.5; border.color: "#ffffff"
+                                }
                                 MouseArea { id: wm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Wallpaper.apply(modelData) }
                             }
                         }
@@ -252,6 +343,11 @@ Variants {
                     SettingRow { title: "Keep visible on empty workspace"; desc: "Do not auto-hide when there are no windows on the current workspace."; Sw { checked: win.o.dockKeepOnEmpty; onToggled: v => win.o.dockKeepOnEmpty = v } }
                     SettingRow { title: "Opacity"; desc: Math.round(win.o.dockOpacity * 100) + "%"; Sl { value: win.o.dockOpacity - 0.1; max: 0.9; onMoved: v => win.o.dockOpacity = Math.round((v + 0.1) * 100) / 100 } }
                     SettingRow { title: "Icon size"; desc: win.o.dockIconSize + " px"; Sl { value: win.o.dockIconSize - 28; max: 44; onMoved: v => win.o.dockIconSize = Math.round(v) + 28 } }
+                    SettingRow {
+                        title: "Window preview blur"
+                        desc: (win.o.previewBlur <= 0.005 ? "Off (anti-aliased only)" : Math.round(win.o.previewBlur * 100) + "%") + " · Softens Dock & Workspace Switcher miniatures"
+                        Sl { value: win.o.previewBlur; max: 1.0; onMoved: v => win.o.previewBlur = Math.round(v * 100) / 100 }
+                    }
                     SettingRow {
                         title: "Launcher button"
                         desc: "Show an application launcher button in the dock."

@@ -14,6 +14,23 @@ Singleton {
     readonly property alias o: adapter
     property bool loaded: false
 
+    readonly property var wallpaperAccents: {
+        try {
+            const p = JSON.parse(adapter.wallpaperAccentsJson || "{}");
+            return (p && typeof p === "object" && !Array.isArray(p)) ? p : ({});
+        } catch (e) {
+            return ({});
+        }
+    }
+    readonly property var wallpaperExtracted: {
+        try {
+            const p = JSON.parse(adapter.wallpaperExtractedJson || "{}");
+            return (p && typeof p === "object" && !Array.isArray(p)) ? p : ({});
+        } catch (e) {
+            return ({});
+        }
+    }
+
     function enforcePermissions() {
         Quickshell.execDetached(["sh", "-c",
             "umask 077 && mkdir -p -m 700 -- \"$1\" && chmod 700 -- \"$1\" 2>/dev/null; " +
@@ -21,15 +38,28 @@ Singleton {
             "[ -f \"$f\" ] && [ ! -L \"$f\" ] && chmod 600 -- \"$f\" 2>/dev/null; done; exit 0",
             "sh", root.dir]);
     }
-    function save() { file.writeAdapter(); enforcePermissions(); }
+    property double _lastSelfWrite: 0
+    function save() {
+        _lastSelfWrite = Date.now();
+        file.writeAdapter();
+    }
+
+    Timer {
+        id: writeDebounce
+        interval: 80
+        onTriggered: root.save()
+    }
 
     FileView {
         id: file
         path: root.dir + "/config.json"
         watchChanges: true
         printErrors: false
-        onFileChanged: reload()
-        onAdapterUpdated: { writeAdapter(); root.enforcePermissions(); }
+        onFileChanged: {
+            if (writeDebounce.running || (Date.now() - root._lastSelfWrite) < 350) return;
+            reload();
+        }
+        onAdapterUpdated: if (root.loaded) writeDebounce.restart()
         onLoaded: {
             if (adapter.staticTheme && adapter.staticTheme !== "none") {
                 if (adapter.staticTheme === "latte") adapter.lightTheme = "latte";
@@ -43,7 +73,7 @@ Singleton {
             }
             root.loaded = true;
         }
-        onLoadFailed: error => { writeAdapter(); root.loaded = true; }
+        onLoadFailed: error => { writeAdapter(); root.loaded = true; root.enforcePermissions(); }
 
         adapter: JsonAdapter {
             id: adapter
@@ -56,11 +86,14 @@ Singleton {
             property string accentMode: "wallpaper"    // wallpaper | custom
             property string customAccent: "#7aa2f7"
             property string wallpaperAccent: "#7aa2f7"
+            property string wallpaperAccentsJson: "{}"   // JSON map: wallpaperPath -> custom "#rrggbb"
+            property string wallpaperExtractedJson: "{}" // JSON map: wallpaperPath -> auto-extracted "#rrggbb"
             property int radius: 16
             property real panelOpacity: 0.92
             property real barOpacity: 0.92
             property real dockOpacity: 0.92
             property real widgetsOpacity: 0.92
+            property real previewBlur: 0.15            // 0 = off, 0.15 = subtle anti-aliasing blur, 1 = strong blur
             property real animSpeed: 1.0               // 1 = default, 0 = instant
             property string fontFamily: "Noto Sans"
             property real fontScale: 1.0
