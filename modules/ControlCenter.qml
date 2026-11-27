@@ -119,7 +119,7 @@ Variants {
                     RowLayout {
                         Layout.fillWidth: true
                         Label { text: "Control Center"; font.pixelSize: Theme.fsL; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                        IconButton { glyph: "\uf030"; size: 32; iconSize: 14; baseColor: Theme.surface2; onClicked: Screenshot.start("region") }
+                        IconButton { glyph: "\uf030"; size: 32; iconSize: 14; baseColor: Theme.surface2; onClicked: Screenshot.start("region", true) }
                         IconButton { glyph: "\uf013"; size: 32; iconSize: 14; baseColor: Theme.surface2; onClicked: Panels.open("settings") }
                         IconButton { glyph: "\uf011"; size: 32; iconSize: 14; baseColor: Theme.surface2; onClicked: Panels.open("session") }
                     }

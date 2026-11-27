@@ -24,13 +24,13 @@ Singleton {
         return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
     }
 
-    function start(mode) {
+    function start(mode, closePanel) {
         if (Panels.locked) return;
         root.mode = mode ?? "region";
         root.screenName = Panels.focusedScreen();
-        const hadPanel = Panels.active !== "" && mode !== "debug";
-        if (hadPanel) Panels.close();
-        delay.interval = hadPanel ? 320 : 20;
+        const shouldClose = !!closePanel && mode !== "debug";
+        if (shouldClose && Panels.active !== "") Panels.close();
+        delay.interval = shouldClose ? 320 : 20;
         delay.restart();
     }
 
