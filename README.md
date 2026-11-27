@@ -4,6 +4,16 @@ A full-featured, modular desktop shell for **Hyprland** built with **Quickshell*
 
 ---
 
+## Screenshots
+
+### Settings Manager
+![Settings Manager](./screenshots/settings.png)
+
+### Desktop Widget Editor
+![Desktop Widget Editor](./screenshots/widget-editor.png)
+
+---
+
 ## Features
 
 - **Top / Bottom Status Bar** ([`modules/Bar.qml`](./modules/Bar.qml))
