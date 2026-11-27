@@ -93,7 +93,8 @@ Singleton {
             property real barOpacity: 0.92
             property real dockOpacity: 0.92
             property real widgetsOpacity: 0.92
-            property real previewBlur: 0.15            // 0 = off, 0.15 = subtle anti-aliasing blur, 1 = strong blur
+            property bool previewAntialiasing: true   // supersampling + smooth mipmap filtering on window previews
+            property real previewBlur: 0.03            // 0 = off, 0.03 = subtle anti-aliasing blur (3%), 1 = strong blur
             property real animSpeed: 1.0               // 1 = default, 0 = instant
             property string fontFamily: "Noto Sans"
             property real fontScale: 1.0

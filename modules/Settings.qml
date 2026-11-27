@@ -140,8 +140,13 @@ Variants {
                     SettingRow { title: "Dock opacity"; desc: Math.round(win.o.dockOpacity * 100) + "%"; Sl { value: win.o.dockOpacity - 0.1; max: 0.9; onMoved: v => win.o.dockOpacity = Math.round((v + 0.1) * 100) / 100 } }
                     SettingRow { title: "Desktop widgets opacity"; desc: Math.round(win.o.widgetsOpacity * 100) + "%"; Sl { value: win.o.widgetsOpacity - 0.1; max: 0.9; onMoved: v => win.o.widgetsOpacity = Math.round((v + 0.1) * 100) / 100 } }
                     SettingRow {
+                        title: "Window preview anti-aliasing"
+                        desc: "Supersampled mipmap smoothing on Dock & Workspace Switcher miniatures"
+                        Sw { checked: win.o.previewAntialiasing; onToggled: v => win.o.previewAntialiasing = v }
+                    }
+                    SettingRow {
                         title: "Window preview blur"
-                        desc: (win.o.previewBlur <= 0.005 ? "Off (anti-aliased only)" : Math.round(win.o.previewBlur * 100) + "%") + " · Dock & Workspace Switcher miniatures"
+                        desc: (win.o.previewBlur <= 0.005 ? (win.o.previewAntialiasing ? "Off (anti-aliased only)" : "Off") : Math.round(win.o.previewBlur * 100) + "%") + " · Dock & Workspace Switcher miniatures"
                         Sl { value: win.o.previewBlur; max: 1.0; onMoved: v => win.o.previewBlur = Math.round(v * 100) / 100 }
                     }
                     SettingRow { title: "Animation speed"; desc: win.o.animSpeed <= 0.01 ? "Off" : win.o.animSpeed.toFixed(1) + "×"; Sl { value: win.o.animSpeed; max: 2; onMoved: v => win.o.animSpeed = Math.round(v * 10) / 10 } }
@@ -347,8 +352,13 @@ Variants {
                     SettingRow { title: "Opacity"; desc: Math.round(win.o.dockOpacity * 100) + "%"; Sl { value: win.o.dockOpacity - 0.1; max: 0.9; onMoved: v => win.o.dockOpacity = Math.round((v + 0.1) * 100) / 100 } }
                     SettingRow { title: "Icon size"; desc: win.o.dockIconSize + " px"; Sl { value: win.o.dockIconSize - 28; max: 44; onMoved: v => win.o.dockIconSize = Math.round(v) + 28 } }
                     SettingRow {
+                        title: "Window preview anti-aliasing"
+                        desc: "Supersampled mipmap smoothing on Dock & Workspace Switcher miniatures"
+                        Sw { checked: win.o.previewAntialiasing; onToggled: v => win.o.previewAntialiasing = v }
+                    }
+                    SettingRow {
                         title: "Window preview blur"
-                        desc: (win.o.previewBlur <= 0.005 ? "Off (anti-aliased only)" : Math.round(win.o.previewBlur * 100) + "%") + " · Softens Dock & Workspace Switcher miniatures"
+                        desc: (win.o.previewBlur <= 0.005 ? (win.o.previewAntialiasing ? "Off (anti-aliased only)" : "Off") : Math.round(win.o.previewBlur * 100) + "%") + " · Softens Dock & Workspace Switcher miniatures"
                         Sl { value: win.o.previewBlur; max: 1.0; onMoved: v => win.o.previewBlur = Math.round(v * 100) / 100 }
                     }
                     SettingRow {

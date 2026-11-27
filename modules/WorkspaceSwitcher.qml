@@ -192,19 +192,21 @@ Variants {
 
                                         ScreencopyView {
                                             id: wsScv
-                                            width: Math.max(1, parent.width * 2)
-                                            height: Math.max(1, parent.height * 2)
+                                            width: Config.o.previewAntialiasing ? Math.max(1, parent.width * 2) : Math.max(1, parent.width)
+                                            height: Config.o.previewAntialiasing ? Math.max(1, parent.height * 2) : Math.max(1, parent.height)
                                             captureSource: win.open ? miniWin.modelData.wayland : null
                                             live: false
                                             constraintSize: Qt.size(440, 280)
+                                            smooth: Config.o.previewAntialiasing
                                             layer.enabled: true
-                                            layer.smooth: true
-                                            layer.mipmap: true
+                                            layer.smooth: Config.o.previewAntialiasing
+                                            layer.mipmap: Config.o.previewAntialiasing
                                             visible: false
                                         }
                                         MultiEffect {
                                             anchors.fill: parent
                                             source: wsScv
+                                            smooth: Config.o.previewAntialiasing
                                             autoPaddingEnabled: false
                                             blurEnabled: Config.o.previewBlur > 0.001
                                             blurMax: 14
