@@ -97,7 +97,8 @@ Singleton {
             { id: "ws_scroll_down", section: "Workspaces", title: "Next workspace (scroll)", def: "SUPER + mouse_down" },
             { id: "move_ws_next", section: "Workspaces", title: "Move window to next workspace", def: "ALT + CONTROL + TAB" },
             { id: "move_ws_prev", section: "Workspaces", title: "Move window to previous workspace", def: "ALT + CONTROL + SHIFT + TAB" },
-            { id: "special_ws", section: "Workspaces", title: "Toggle scratchpad workspace", def: "SUPER + A" }
+            { id: "special_ws", section: "Workspaces", title: "Toggle scratchpad workspace", def: "SUPER + A" },
+            { id: "move_special_ws", section: "Workspaces", title: "Move window to scratchpad workspace", def: "SUPER + SHIFT + A" }
         ];
         for (let i = 1; i <= 10; i++) {
             const k = String(i % 10);

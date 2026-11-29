@@ -115,6 +115,7 @@ bind_key("move_ws_prev", "ALT + CONTROL + SHIFT + TAB", hl.dsp.window.move({ wor
 
 -- Example special workspace (scratchpad)
 bind_key("special_ws", mainMod .. " + A", hl.dsp.workspace.toggle_special("magic"))
+bind_key("move_special_ws", mainMod .. " + SHIFT + A", hl.dsp.window.move({ workspace = "special:magic" }))
 
 -- Scroll through existing workspaces with mainMod + scroll
 bind_key("ws_scroll_down", mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))

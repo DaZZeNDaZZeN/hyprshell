@@ -226,6 +226,8 @@ Configured in [`hypr/keybindings.lua`](./hypr/keybindings.lua):
 | `Super + Space` | Switch Keyboard Layout (`us`, `ru`, `kz`) |
 | `Super + 1…0` | Switch to Workspace 1–10 |
 | `Super + Shift + 1…0` | Move Active Window to Workspace 1–10 |
+| `Super + A` | Toggle Scratchpad Workspace (`magic`) |
+| `Super + Shift + A` | Move Active Window to Scratchpad (`magic`) |
 | `Alt + Tab` / `Alt + Shift + Tab` | Next / Previous Workspace |
 
 ---
