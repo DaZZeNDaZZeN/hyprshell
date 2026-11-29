@@ -460,12 +460,19 @@ Singleton {
     Connections {
         target: Config
         function onLoadedChanged() {
-            if (Config.loaded && root.modifiedCount > 0) applyTimer.restart();
+            if (Config.loaded && (root.modifiedCount > 0 || !Config.o.fastScrollBinds)) applyTimer.restart();
+        }
+    }
+
+    Connections {
+        target: Config.o
+        function onFastScrollBindsChanged() {
+            if (Config.loaded) applyTimer.restart();
         }
     }
 
     Component.onCompleted: {
-        if (Config.loaded && root.modifiedCount > 0) applyTimer.restart();
+        if (Config.loaded && (root.modifiedCount > 0 || !Config.o.fastScrollBinds)) applyTimer.restart();
     }
 
     Connections {
@@ -528,12 +535,13 @@ Singleton {
 
     function applyNow() {
         const payload = Config.o.keybindsJson || "{}";
+        const fastFlag = Config.o.fastScrollBinds ? "1" : "0";
         if (applyProc.running) {
-            _pendingPayload = payload;
+            _pendingPayload = payload + "|" + fastFlag;
             return;
         }
         _pendingPayload = "";
-        applyProc.command = ["python3", Quickshell.shellDir + "/scripts/apply-keybinds.py", payload];
+        applyProc.command = ["python3", Quickshell.shellDir + "/scripts/apply-keybinds.py", payload, fastFlag];
         applyProc.running = true;
     }
 

@@ -184,6 +184,7 @@ Singleton {
             property string browser: "firefox"
             property string fileManager: "dolphin"
             property bool lockOnSuspend: true
+            property bool fastScrollBinds: true        // true = 15ms scroll_event_delay in Hyprland, false = 300ms default
             property string keybindsJson: "{}"         // JSON map: keybindId -> Hyprland Lua key spec ("" = disabled)
         }
     }

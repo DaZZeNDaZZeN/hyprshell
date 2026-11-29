@@ -9,6 +9,15 @@ local ipc = "qs -c hyprshell ipc call shell "
 package.loaded["hyprshell_keybinds"] = nil
 local ok_kb, kb_overrides = pcall(require, "hyprshell_keybinds")
 local kb = (ok_kb and type(kb_overrides) == "table") and kb_overrides or {}
+local fast_scroll_binds = (kb.__fast_scroll ~= false)
+
+local function is_wheel_spec(keys)
+	local k = keys:lower()
+	return k:find("mouse_up", 1, true) ~= nil
+		or k:find("mouse_down", 1, true) ~= nil
+		or k:find("mouse_left", 1, true) ~= nil
+		or k:find("mouse_right", 1, true) ~= nil
+end
 
 local function bind_key(id, default_keys, dispatcher, opts)
 	local keys = kb[id]
@@ -16,7 +25,23 @@ local function bind_key(id, default_keys, dispatcher, opts)
 		keys = default_keys
 	end
 	if type(keys) == "string" and keys ~= "" then
-		return hl.bind(keys, dispatcher, opts)
+		local effective_opts = opts
+		if is_wheel_spec(keys) then
+			-- Hyprland wheel axis events never emit a release event, so repeating=true (binde)
+			-- starts an endless key-repeat timer after a single scroll notch. Strip repeating on wheel binds.
+			if opts and opts.repeating then
+				effective_opts = {}
+				for k, v in pairs(opts) do
+					if k ~= "repeating" then
+						effective_opts[k] = v
+					end
+				end
+				if next(effective_opts) == nil then
+					effective_opts = nil
+				end
+			end
+		end
+		return hl.bind(keys, dispatcher, effective_opts)
 	end
 end
 
@@ -139,3 +164,10 @@ hl.bind("XF86AudioNext", hl.dsp.exec_cmd(ipc .. "media next"), { locked = true }
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd(ipc .. "media play-pause"), { locked = true })
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(ipc .. "media play-pause"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd(ipc .. "media prev"), { locked = true })
+
+-- Controlled by "Fast wheel scroll binds" in Settings -> Keybindings (enabled by default: 15ms vs 300ms)
+hl.config({
+	binds = {
+		scroll_event_delay = fast_scroll_binds and 15 or 300,
+	},
+})

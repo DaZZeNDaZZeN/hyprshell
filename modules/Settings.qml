@@ -822,6 +822,12 @@ Variants {
                         wrapMode: Text.Wrap
                     }
 
+                    SettingRow {
+                        title: "Fast wheel scroll binds"
+                        desc: "Use 15 ms cooldown instead of Hyprland's 300 ms default so rapid mouse wheel notches register smoothly"
+                        Sw { checked: win.o.fastScrollBinds; onToggled: v => win.o.fastScrollBinds = v }
+                    }
+
                     Rectangle {
                         visible: Keybinds.lastError !== ""
                         Layout.fillWidth: true

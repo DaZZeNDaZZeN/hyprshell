@@ -69,8 +69,23 @@ Singleton {
         }
     }
 
-    function setVolume(v) { if (sink?.audio) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1.5, v)); } }
-    function step(d) { setVolume(Math.round((volume + d) * 100) / 100); }
+    property real _stepTarget: -1
+    property double _lastStepMs: 0
+
+    function setVolume(v) {
+        const clamped = Math.max(0, Math.min(1.5, v));
+        _stepTarget = clamped;
+        if (sink?.audio) {
+            sink.audio.muted = false;
+            sink.audio.volume = clamped;
+        }
+    }
+    function step(d) {
+        const now = Date.now();
+        const base = (_stepTarget >= 0 && (now - _lastStepMs) < 250) ? _stepTarget : volume;
+        _lastStepMs = now;
+        setVolume(Math.round((base + d) * 100) / 100);
+    }
     function toggleMute() { if (sink?.audio) sink.audio.muted = !sink.audio.muted; }
     function toggleMic() {
         if (source?.audio) source.audio.muted = !source.audio.muted;
