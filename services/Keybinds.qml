@@ -68,6 +68,8 @@ Singleton {
             // Workspaces
             { id: "ws_next", section: "Workspaces", title: "Next workspace", def: "ALT + TAB" },
             { id: "ws_prev", section: "Workspaces", title: "Previous workspace", def: "ALT + SHIFT + TAB" },
+            { id: "ws_scroll_up", section: "Workspaces", title: "Previous workspace (scroll)", def: "SUPER + mouse_up" },
+            { id: "ws_scroll_down", section: "Workspaces", title: "Next workspace (scroll)", def: "SUPER + mouse_down" },
             { id: "move_ws_next", section: "Workspaces", title: "Move window to next workspace", def: "ALT + CONTROL + TAB" },
             { id: "move_ws_prev", section: "Workspaces", title: "Move window to previous workspace", def: "ALT + CONTROL + SHIFT + TAB" },
             { id: "special_ws", section: "Workspaces", title: "Toggle scratchpad workspace", def: "SUPER + A" }
@@ -196,7 +198,11 @@ Singleton {
             "pgup": "Prior", "pageup": "Prior", "prior": "Prior",
             "pgdn": "Next", "pagedown": "Next", "next": "Next",
             "home": "Home", "end": "End",
-            "mouse4": "mouse:275", "mouse5": "mouse:276", "middleclick": "mouse:274"
+            "mouse4": "mouse:275", "mouse5": "mouse:276", "middleclick": "mouse:274",
+            "mouse_up": "mouse_up", "scrollup": "mouse_up", "wheelup": "mouse_up",
+            "mouse_down": "mouse_down", "scrolldown": "mouse_down", "wheeldown": "mouse_down",
+            "mouse_left": "mouse_left", "scrollleft": "mouse_left", "wheelleft": "mouse_left",
+            "mouse_right": "mouse_right", "scrollright": "mouse_right", "wheelright": "mouse_right"
         };
         let key = rest[0];
         const low = key.toLowerCase();
@@ -226,7 +232,9 @@ Singleton {
             "BACKSLASH": "\\", "SEMICOLON": ";", "APOSTROPHE": "'",
             "COMMA": ",", "PERIOD": ".", "SLASH": "/",
             "MOUSE:272": "Left Click", "MOUSE:273": "Right Click", "MOUSE:274": "Middle Click",
-            "MOUSE:275": "Mouse4", "MOUSE:276": "Mouse5"
+            "MOUSE:275": "Mouse4", "MOUSE:276": "Mouse5",
+            "MOUSE_UP": "Scroll Up", "MOUSE_DOWN": "Scroll Down",
+            "MOUSE_LEFT": "Scroll Left", "MOUSE_RIGHT": "Scroll Right"
         };
         return parts.map(p => {
             const u = p.toUpperCase();
@@ -241,7 +249,45 @@ Singleton {
         if (mods & Qt.ControlModifier) out.push("Ctrl");
         if (mods & Qt.AltModifier) out.push("Alt");
         if (mods & Qt.ShiftModifier) out.push("Shift");
-        return out.length ? (out.join(" + ") + " + …") : "Press keys… (Esc cancels)";
+        return out.length ? (out.join(" + ") + " + …") : "Press keys, scroll, or Mouse4/5… (Esc cancels)";
+    }
+
+    function mouseEventToSpec(button, eventMods) {
+        let keyName = "";
+        if (button === Qt.MiddleButton) keyName = "mouse:274";
+        else if (button === Qt.BackButton) keyName = "mouse:275";
+        else if (button === Qt.ForwardButton) keyName = "mouse:276";
+        else return null;
+
+        const m = ((eventMods !== undefined && eventMods !== null) ? eventMods : 0) | heldMods;
+        const mods = [];
+        if (m & Qt.MetaModifier) mods.push("SUPER");
+        if (m & Qt.ControlModifier) mods.push("CONTROL");
+        if (m & Qt.AltModifier) mods.push("ALT");
+        if (m & Qt.ShiftModifier) mods.push("SHIFT");
+        return mods.length ? (mods.join(" + ") + " + " + keyName) : keyName;
+    }
+
+    function wheelEventToSpec(angleDelta, eventMods) {
+        if (!angleDelta) return null;
+        const dx = angleDelta.x || 0;
+        const dy = angleDelta.y || 0;
+        let keyName = "";
+        if (Math.abs(dy) >= Math.abs(dx) && dy !== 0) {
+            keyName = dy > 0 ? "mouse_up" : "mouse_down";
+        } else if (dx !== 0) {
+            keyName = dx > 0 ? "mouse_left" : "mouse_right";
+        } else {
+            return null;
+        }
+
+        const m = ((eventMods !== undefined && eventMods !== null) ? eventMods : 0) | heldMods;
+        const mods = [];
+        if (m & Qt.MetaModifier) mods.push("SUPER");
+        if (m & Qt.ControlModifier) mods.push("CONTROL");
+        if (m & Qt.AltModifier) mods.push("ALT");
+        if (m & Qt.ShiftModifier) mods.push("SHIFT");
+        return mods.length ? (mods.join(" + ") + " + " + keyName) : keyName;
     }
 
     // Standard Linux XKB evdev scancodes (+8) for physical fallback when non-Latin layout (ru/kz) or Shift-symbol is active

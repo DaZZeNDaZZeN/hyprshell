@@ -746,7 +746,6 @@ Variants {
                     key: "keys"
                     property string searchQuery: ""
                     property string editingId: ""
-                    property bool showNumberedWs: false
 
                     function beginCapture(id) {
                         editingId = "";
@@ -802,12 +801,6 @@ Variants {
                             }
                         }
                         Button {
-                            text: keysPage.showNumberedWs ? "Hide 1–10" : "Workspaces 1–10"
-                            glyph: "\uf009"
-                            primary: keysPage.showNumberedWs
-                            onClicked: keysPage.showNumberedWs = !keysPage.showNumberedWs
-                        }
-                        Button {
                             visible: Keybinds.modifiedCount > 0
                             text: "Reset all (" + Keybinds.modifiedCount + ")"
                             glyph: "\uf0e2"
@@ -823,7 +816,7 @@ Variants {
                     Label {
                         Layout.fillWidth: true
                         Layout.bottomMargin: 6
-                        text: "Click a shortcut badge to record keys (or Mouse4/Mouse5), or use the pencil button to edit raw Hyprland syntax."
+                        text: "Click a shortcut badge to record keys, wheel scroll, or Mouse4/Mouse5, or use the pencil button to edit raw Hyprland syntax."
                         color: Theme.subtext
                         font.pixelSize: Theme.fsS + 1
                         wrapMode: Text.Wrap
@@ -864,8 +857,6 @@ Variants {
                             spacing: 0
 
                             readonly property var items: {
-                                if (secBlock.modelData === "Numbered workspaces" && !keysPage.showNumberedWs && keysPage.searchQuery === "")
-                                    return [];
                                 const q = keysPage.searchQuery;
                                 return Keybinds.defs.filter(d => {
                                     if (d.section !== secBlock.modelData) return false;
@@ -986,26 +977,12 @@ Variants {
                                                 anchors.fill: parent
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
-                                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
-                                                onClicked: m => {
+                                                acceptedButtons: Qt.LeftButton
+                                                onClicked: {
                                                     if (kbRow.isCapturing) {
-                                                        if (m.button === Qt.BackButton) {
-                                                            Keybinds.stopCapture();
-                                                            Keybinds.set(kbRow.kbId, "mouse:275");
-                                                            win.holder.forceActiveFocus();
-                                                        } else if (m.button === Qt.ForwardButton) {
-                                                            Keybinds.stopCapture();
-                                                            Keybinds.set(kbRow.kbId, "mouse:276");
-                                                            win.holder.forceActiveFocus();
-                                                        } else if (m.button === Qt.MiddleButton) {
-                                                            Keybinds.stopCapture();
-                                                            Keybinds.set(kbRow.kbId, "mouse:274");
-                                                            win.holder.forceActiveFocus();
-                                                        } else {
-                                                            Keybinds.stopCapture();
-                                                            win.holder.forceActiveFocus();
-                                                        }
-                                                    } else if (m.button === Qt.LeftButton) {
+                                                        Keybinds.stopCapture();
+                                                        win.holder.forceActiveFocus();
+                                                    } else {
                                                         keysPage.beginCapture(kbRow.kbId);
                                                     }
                                                 }
@@ -1068,6 +1045,34 @@ Variants {
                     SettingRow { title: "Reload shell"; desc: "Restarts the shell process."
                         Button { text: "Reload"; glyph: "\uf021"; onClicked: Quickshell.reload(true) } }
                     SettingRow { title: "Config file"; desc: Config.dir + "/config.json" }
+                }
+            }
+        }
+
+        // Full-screen pointer capture while recording a keybind so scroll wheel and Mouse4/Mouse5/MiddleClick work anywhere and stack with modifiers
+        MouseArea {
+            visible: Keybinds.capturingId !== ""
+            anchors.fill: parent
+            z: 999
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
+            onPressed: m => {
+                m.accepted = true;
+                const id = Keybinds.capturingId;
+                const spec = Keybinds.mouseEventToSpec(m.button, m.modifiers);
+                Keybinds.stopCapture();
+                if (spec !== null && id !== "") {
+                    Keybinds.set(id, spec);
+                }
+                win.holder.forceActiveFocus();
+            }
+            onWheel: w => {
+                w.accepted = true;
+                const id = Keybinds.capturingId;
+                const spec = Keybinds.wheelEventToSpec(w.angleDelta, w.modifiers);
+                if (spec !== null && id !== "") {
+                    Keybinds.stopCapture();
+                    Keybinds.set(id, spec);
+                    win.holder.forceActiveFocus();
                 }
             }
         }

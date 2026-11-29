@@ -93,8 +93,8 @@ bind_key("move_ws_prev", "ALT + CONTROL + SHIFT + TAB", hl.dsp.window.move({ wor
 bind_key("special_ws", mainMod .. " + A", hl.dsp.workspace.toggle_special("magic"))
 
 -- Scroll through existing workspaces with mainMod + scroll
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+bind_key("ws_scroll_down", mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
+bind_key("ws_scroll_up", mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
 
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
