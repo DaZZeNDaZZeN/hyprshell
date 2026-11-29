@@ -9,7 +9,7 @@ import qs.services
 import qs.modules
 
 ShellRoot {
-    Component.onCompleted: { void Clipboard.entries; }
+    Component.onCompleted: { void Clipboard.entries; void Keybinds.modifiedCount; }
 
     // desktop layer
     WallpaperLayer {}

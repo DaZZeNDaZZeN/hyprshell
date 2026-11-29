@@ -27,7 +27,21 @@ Variants {
             { id: "keys", label: "Keybindings", glyph: "\uf11c" },
             { id: "system", label: "System", glyph: "\uf013" },
         ]
-        onOpenChanged: if (open) { page = Panels.page || page; Wallpaper.refresh(); }
+        onOpenChanged: {
+            if (open) {
+                page = Panels.page || page;
+                Wallpaper.refresh();
+            } else {
+                Keybinds.stopCapture();
+                keysPage.editingId = "";
+            }
+        }
+        onPageChanged: {
+            if (page !== "keys") {
+                Keybinds.stopCapture();
+                keysPage.editingId = "";
+            }
+        }
 
         readonly property var o: Config.o
 
@@ -730,21 +744,306 @@ Variants {
                 Page {
                     id: keysPage
                     key: "keys"
-                    Section { text: "Session & windows" }
+                    property string searchQuery: ""
+                    property string editingId: ""
+                    property bool showNumberedWs: false
+
+                    function beginCapture(id) {
+                        editingId = "";
+                        Keybinds.startCapture(id);
+                        keyCatcher.forceActiveFocus();
+                    }
+
+                    Item {
+                        id: keyCatcher
+                        width: 0; height: 0
+                        onActiveFocusChanged: {
+                            if (!activeFocus && Keybinds.capturingId !== "")
+                                Keybinds.stopCapture();
+                        }
+                        Keys.onPressed: ev => {
+                            if (Keybinds.capturingId === "") return;
+                            ev.accepted = true;
+                            Keybinds.heldMods = ev.modifiers;
+                            const spec = Keybinds.eventToSpec(ev);
+                            if (spec === "__cancel__") {
+                                Keybinds.stopCapture();
+                                win.holder.forceActiveFocus();
+                            } else if (spec !== null) {
+                                const id = Keybinds.capturingId;
+                                Keybinds.stopCapture();
+                                Keybinds.set(id, spec);
+                                win.holder.forceActiveFocus();
+                            }
+                        }
+                        Keys.onReleased: ev => {
+                            if (Keybinds.capturingId === "") return;
+                            ev.accepted = true;
+                            Keybinds.heldMods = ev.modifiers;
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: 8
+                        spacing: 8
+                        TextField {
+                            id: kbSearch
+                            Layout.fillWidth: true
+                            glyph: "\uf002"
+                            placeholder: "Search actions or shortcuts…"
+                            onEdited: keysPage.searchQuery = text.trim().toLowerCase()
+                            input.Keys.onEscapePressed: ev => {
+                                if (text !== "") {
+                                    text = "";
+                                    keysPage.searchQuery = "";
+                                    ev.accepted = true;
+                                }
+                            }
+                        }
+                        Button {
+                            text: keysPage.showNumberedWs ? "Hide 1–10" : "Workspaces 1–10"
+                            glyph: "\uf009"
+                            primary: keysPage.showNumberedWs
+                            onClicked: keysPage.showNumberedWs = !keysPage.showNumberedWs
+                        }
+                        Button {
+                            visible: Keybinds.modifiedCount > 0
+                            text: "Reset all (" + Keybinds.modifiedCount + ")"
+                            glyph: "\uf0e2"
+                            danger: true
+                            onClicked: {
+                                Keybinds.stopCapture();
+                                keysPage.editingId = "";
+                                Keybinds.resetAll();
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: 6
+                        text: "Click a shortcut badge to record keys (or Mouse4/Mouse5), or use the pencil button to edit raw Hyprland syntax."
+                        color: Theme.subtext
+                        font.pixelSize: Theme.fsS + 1
+                        wrapMode: Text.Wrap
+                    }
+
+                    Rectangle {
+                        visible: Keybinds.lastError !== ""
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        Layout.bottomMargin: 6
+                        implicitHeight: errRow.implicitHeight + 16
+                        radius: Theme.radiusS + 2
+                        color: Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.14)
+                        border.width: 1
+                        border.color: Theme.danger
+                        RowLayout {
+                            id: errRow
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 12 }
+                            spacing: 10
+                            Icon { text: "\uf071"; tint: Theme.danger; font.pixelSize: 14 }
+                            Label {
+                                Layout.fillWidth: true
+                                text: Keybinds.lastError
+                                color: Theme.danger
+                                font.pixelSize: Theme.fsS + 1
+                                wrapMode: Text.Wrap
+                            }
+                            IconButton { glyph: "\uf00d"; size: 26; iconSize: 11; onClicked: Keybinds.lastError = "" }
+                        }
+                    }
+
                     Repeater {
-                        model: win.visible && keysPage.visible ? [
-                            ["Super + M", "Exit Hyprland"], ["Super + C", "Close window"], ["Super + B", "Float / tile"], ["Super + F", "Fullscreen"],
-                            ["Super + G", "Maximize"], ["Super + ← ↑ → ↓", "Move focus"], ["Super + Alt + ← ↑ → ↓ / Shift", "Resize window (50 / 10 px)"], ["Super + T / Ctrl+Alt+T", "Terminal"], ["Super + W", "Browser"],
-                            ["Alt + Tab / Shift", "Next / previous workspace"], ["Alt + Ctrl + Tab / Shift", "Move window to next / previous"],
-                            ["Super + 1…0", "Go to workspace 1–10"], ["Super + Shift + 1…0", "Move window to workspace"],
-                            ["Super + N", "Notifications"], ["Super + H", "Control center"], ["Super + Z", "Session panel"], ["Super + R", "Launcher"],
-                            ["Alt + ` / Super + Tab", "Workspace switcher"], ["Super + Shift + S", "Screenshot"], ["Super + V", "Clipboard history"],
-                            ["Super + I", "Settings"], ["Super + L", "Lock screen"], ["Super + Shift + W", "Wallpaper browser"], ["Super + Shift + R", "Toggle screen recording"],
-                            ["Mouse4", "Toggle microphone mute"],
-                        ] : []
-                        delegate: SettingRow { required property var modelData; title: modelData[1]
-                            Rectangle { height: 28; width: kl.implicitWidth + 20; radius: 8; color: Theme.surface3
-                                Label { id: kl; anchors.centerIn: parent; text: modelData[0]; font.family: "monospace"; font.pixelSize: Theme.fsS + 1 } } }
+                        model: win.visible && keysPage.visible ? Keybinds.sections : []
+                        delegate: ColumnLayout {
+                            id: secBlock
+                            required property string modelData
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            readonly property var items: {
+                                if (secBlock.modelData === "Numbered workspaces" && !keysPage.showNumberedWs && keysPage.searchQuery === "")
+                                    return [];
+                                const q = keysPage.searchQuery;
+                                return Keybinds.defs.filter(d => {
+                                    if (d.section !== secBlock.modelData) return false;
+                                    if (!q) return true;
+                                    const cur = Keybinds.get(d.id);
+                                    return d.title.toLowerCase().includes(q)
+                                        || cur.toLowerCase().includes(q)
+                                        || Keybinds.pretty(cur).toLowerCase().includes(q)
+                                        || d.id.toLowerCase().includes(q);
+                                });
+                            }
+
+                            visible: items.length > 0
+
+                            Section { text: secBlock.modelData }
+
+                            Repeater {
+                                model: secBlock.items
+                                delegate: SettingRow {
+                                    id: kbRow
+                                    required property var modelData
+                                    readonly property string kbId: modelData.id
+                                    readonly property string curSpec: Keybinds.get(kbId)
+                                    readonly property bool isMod: Keybinds.isModified(kbId)
+                                    readonly property bool isCapturing: Keybinds.capturingId === kbId
+                                    readonly property bool isEditing: keysPage.editingId === kbId
+                                    readonly property var conflicts: Keybinds.conflictsFor(kbId)
+
+                                    title: modelData.title
+                                    desc: conflicts.length > 0
+                                        ? ("Conflict: also bound to " + conflicts.join(", "))
+                                        : (isMod ? ("Default: " + Keybinds.pretty(modelData.def)) : "")
+
+                                    Row {
+                                        visible: kbRow.isEditing
+                                        spacing: 6
+                                        TextField {
+                                            id: rawField
+                                            width: 220
+                                            height: 32
+                                            placeholder: "e.g. SUPER + SHIFT + S"
+                                            onAccepted: {
+                                                if (Keybinds.set(kbRow.kbId, text)) {
+                                                    keysPage.editingId = "";
+                                                    win.holder.forceActiveFocus();
+                                                }
+                                            }
+                                            input.Keys.onEscapePressed: ev => {
+                                                keysPage.editingId = "";
+                                                win.holder.forceActiveFocus();
+                                                ev.accepted = true;
+                                            }
+                                            Connections {
+                                                target: keysPage
+                                                function onEditingIdChanged() {
+                                                    if (keysPage.editingId === kbRow.kbId) {
+                                                        rawField.text = kbRow.curSpec;
+                                                        rawField.forceActiveFocus();
+                                                        rawField.input.selectAll();
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        IconButton {
+                                            glyph: "\uf00c"
+                                            size: 30; iconSize: 12
+                                            active: true
+                                            onClicked: {
+                                                if (Keybinds.set(kbRow.kbId, rawField.text)) {
+                                                    keysPage.editingId = "";
+                                                    win.holder.forceActiveFocus();
+                                                }
+                                            }
+                                        }
+                                        IconButton {
+                                            glyph: "\uf00d"
+                                            size: 30; iconSize: 12
+                                            baseColor: Theme.surface2
+                                            onClicked: {
+                                                keysPage.editingId = "";
+                                                win.holder.forceActiveFocus();
+                                            }
+                                        }
+                                    }
+
+                                    Row {
+                                        visible: !kbRow.isEditing
+                                        spacing: 6
+                                        Rectangle {
+                                            height: 30
+                                            width: Math.max(96, pillLabel.implicitWidth + 24)
+                                            radius: 8
+                                            color: kbRow.isCapturing
+                                                ? Theme.accent
+                                                : (pillMa.containsMouse ? Theme.hover : (kbRow.isMod ? Theme.accentDim : Theme.surface3))
+                                            border.width: kbRow.conflicts.length > 0 || kbRow.isMod || kbRow.isCapturing ? 1 : 0
+                                            border.color: kbRow.conflicts.length > 0
+                                                ? Theme.danger
+                                                : (kbRow.isCapturing || kbRow.isMod ? Theme.accent : "transparent")
+                                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                                            Label {
+                                                id: pillLabel
+                                                anchors.centerIn: parent
+                                                text: kbRow.isCapturing
+                                                    ? Keybinds.modsPreview(Keybinds.heldMods)
+                                                    : Keybinds.pretty(kbRow.curSpec)
+                                                font.family: kbRow.isCapturing ? Theme.font : "monospace"
+                                                font.pixelSize: Theme.fsS + 1
+                                                font.weight: kbRow.isCapturing || kbRow.isMod ? Font.DemiBold : Font.Normal
+                                                color: kbRow.isCapturing
+                                                    ? Theme.onAccent
+                                                    : (kbRow.curSpec === "" ? Theme.subtext : Theme.text)
+                                            }
+
+                                            MouseArea {
+                                                id: pillMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
+                                                onClicked: m => {
+                                                    if (kbRow.isCapturing) {
+                                                        if (m.button === Qt.BackButton) {
+                                                            Keybinds.stopCapture();
+                                                            Keybinds.set(kbRow.kbId, "mouse:275");
+                                                            win.holder.forceActiveFocus();
+                                                        } else if (m.button === Qt.ForwardButton) {
+                                                            Keybinds.stopCapture();
+                                                            Keybinds.set(kbRow.kbId, "mouse:276");
+                                                            win.holder.forceActiveFocus();
+                                                        } else if (m.button === Qt.MiddleButton) {
+                                                            Keybinds.stopCapture();
+                                                            Keybinds.set(kbRow.kbId, "mouse:274");
+                                                            win.holder.forceActiveFocus();
+                                                        } else {
+                                                            Keybinds.stopCapture();
+                                                            win.holder.forceActiveFocus();
+                                                        }
+                                                    } else if (m.button === Qt.LeftButton) {
+                                                        keysPage.beginCapture(kbRow.kbId);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        IconButton {
+                                            glyph: "\uf044"
+                                            size: 30; iconSize: 12
+                                            baseColor: Theme.surface2
+                                            onClicked: {
+                                                Keybinds.stopCapture();
+                                                keysPage.editingId = kbRow.kbId;
+                                            }
+                                        }
+                                        IconButton {
+                                            visible: kbRow.curSpec !== ""
+                                            glyph: "\uf05e"
+                                            size: 30; iconSize: 12
+                                            baseColor: Theme.surface2
+                                            onClicked: {
+                                                Keybinds.stopCapture();
+                                                Keybinds.disable(kbRow.kbId);
+                                            }
+                                        }
+                                        IconButton {
+                                            visible: kbRow.isMod
+                                            glyph: "\uf0e2"
+                                            size: 30; iconSize: 12
+                                            baseColor: Theme.surface2
+                                            onClicked: {
+                                                Keybinds.stopCapture();
+                                                Keybinds.reset(kbRow.kbId);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

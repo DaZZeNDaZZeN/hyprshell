@@ -5,71 +5,92 @@
 kb_layout_change_keybind = "grp:win_space_toggle"
 local ipc = "qs -c hyprshell ipc call shell "
 
+-- Load user keybinding overrides configured in Hyprshell Settings -> Keybindings
+package.loaded["hyprshell_keybinds"] = nil
+local ok_kb, kb_overrides = pcall(require, "hyprshell_keybinds")
+local kb = (ok_kb and type(kb_overrides) == "table") and kb_overrides or {}
+
+local function bind_key(id, default_keys, dispatcher, opts)
+	local keys = kb[id]
+	if keys == nil then
+		keys = default_keys
+	end
+	if type(keys) == "string" and keys ~= "" then
+		return hl.bind(keys, dispatcher, opts)
+	end
+end
+
+-- Temporary empty submap used by Settings -> Keybindings while recording a shortcut
+hl.define_submap("__hyprshell_capture", function()
+	hl.bind("CONTROL + ALT + ESCAPE", hl.dsp.submap("reset"))
+end)
+
 -- Session & Windows
-local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close())
-hl.bind(
+local closeWindowBind = bind_key("close_window", mainMod .. " + C", hl.dsp.window.close())
+bind_key(
+	"exit_hyprland",
 	mainMod .. " + M",
 	hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'")
 )
 
 -- Applications
-hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
-hl.bind("CONTROL + ALT + T", hl.dsp.exec_cmd(terminal))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
-hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(browser or "firefox"))
+bind_key("terminal", mainMod .. " + T", hl.dsp.exec_cmd(terminal))
+bind_key("terminal_alt", "CONTROL + ALT + T", hl.dsp.exec_cmd(terminal))
+bind_key("file_manager", mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
+bind_key("browser", mainMod .. " + W", hl.dsp.exec_cmd(browser or "firefox"))
 
 -- Window state
-hl.bind(mainMod .. " + B", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-hl.bind(mainMod .. " + G", hl.dsp.window.fullscreen({ mode = "maximized" }))
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
-hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle only
+bind_key("toggle_float", mainMod .. " + B", hl.dsp.window.float({ action = "toggle" }))
+bind_key("fullscreen", mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+bind_key("maximize", mainMod .. " + G", hl.dsp.window.fullscreen({ mode = "maximized" }))
+bind_key("pseudo", mainMod .. " + P", hl.dsp.window.pseudo())
+bind_key("toggle_split", mainMod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle only
 
 -- Shell Panels & Utilities
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(ipc .. "toggle launcher"))
-hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(ipc .. "toggle notifications"))
-hl.bind(mainMod .. " + H", hl.dsp.exec_cmd(ipc .. "toggle controlcenter"))
-hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd(ipc .. "toggle session"))
-hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(ipc .. "toggle clipboard"))
-hl.bind(mainMod .. " + I", hl.dsp.exec_cmd(ipc .. "toggle settings"))
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(ipc .. "lock"))
-hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(ipc .. "toggle wallhaven"))
-hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd(ipc .. "record"))
-hl.bind("ALT + GRAVE", hl.dsp.exec_cmd(ipc .. "toggle workspaces"))
-hl.bind(mainMod .. " + TAB", hl.dsp.exec_cmd(ipc .. "toggle workspaces"))
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(ipc .. "screenshot region"))
+bind_key("launcher", mainMod .. " + R", hl.dsp.exec_cmd(ipc .. "toggle launcher"))
+bind_key("notifications", mainMod .. " + N", hl.dsp.exec_cmd(ipc .. "toggle notifications"))
+bind_key("control_center", mainMod .. " + H", hl.dsp.exec_cmd(ipc .. "toggle controlcenter"))
+bind_key("session", mainMod .. " + Z", hl.dsp.exec_cmd(ipc .. "toggle session"))
+bind_key("clipboard", mainMod .. " + V", hl.dsp.exec_cmd(ipc .. "toggle clipboard"))
+bind_key("settings", mainMod .. " + I", hl.dsp.exec_cmd(ipc .. "toggle settings"))
+bind_key("lock", mainMod .. " + L", hl.dsp.exec_cmd(ipc .. "lock"))
+bind_key("wallhaven", mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(ipc .. "toggle wallhaven"))
+bind_key("record", mainMod .. " + SHIFT + R", hl.dsp.exec_cmd(ipc .. "record"))
+bind_key("workspaces_alt", "ALT + GRAVE", hl.dsp.exec_cmd(ipc .. "toggle workspaces"))
+bind_key("workspaces", mainMod .. " + TAB", hl.dsp.exec_cmd(ipc .. "toggle workspaces"))
+bind_key("screenshot", mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(ipc .. "screenshot region"))
 
 -- Move focus with mainMod + arrow keys
-hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "left" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "up" }))
-hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "down" }))
+bind_key("focus_left", mainMod .. " + left", hl.dsp.focus({ direction = "left" }))
+bind_key("focus_right", mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
+bind_key("focus_up", mainMod .. " + up", hl.dsp.focus({ direction = "up" }))
+bind_key("focus_down", mainMod .. " + down", hl.dsp.focus({ direction = "down" }))
 
 -- Resize active window with mainMod + ALT + arrow keys (50px) and + SHIFT for fine resize (10px)
-hl.bind(mainMod .. " + ALT + left", hl.dsp.window.resize({ x = -50, y = 0, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + ALT + right", hl.dsp.window.resize({ x = 50, y = 0, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + ALT + up", hl.dsp.window.resize({ x = 0, y = -50, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + ALT + down", hl.dsp.window.resize({ x = 0, y = 50, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + ALT + SHIFT + left", hl.dsp.window.resize({ x = -10, y = 0, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + ALT + SHIFT + right", hl.dsp.window.resize({ x = 10, y = 0, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + ALT + SHIFT + up", hl.dsp.window.resize({ x = 0, y = -10, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + ALT + SHIFT + down", hl.dsp.window.resize({ x = 0, y = 10, relative = true }), { repeating = true })
+bind_key("resize_left", mainMod .. " + ALT + left", hl.dsp.window.resize({ x = -50, y = 0, relative = true }), { repeating = true })
+bind_key("resize_right", mainMod .. " + ALT + right", hl.dsp.window.resize({ x = 50, y = 0, relative = true }), { repeating = true })
+bind_key("resize_up", mainMod .. " + ALT + up", hl.dsp.window.resize({ x = 0, y = -50, relative = true }), { repeating = true })
+bind_key("resize_down", mainMod .. " + ALT + down", hl.dsp.window.resize({ x = 0, y = 50, relative = true }), { repeating = true })
+bind_key("resize_fine_left", mainMod .. " + ALT + SHIFT + left", hl.dsp.window.resize({ x = -10, y = 0, relative = true }), { repeating = true })
+bind_key("resize_fine_right", mainMod .. " + ALT + SHIFT + right", hl.dsp.window.resize({ x = 10, y = 0, relative = true }), { repeating = true })
+bind_key("resize_fine_up", mainMod .. " + ALT + SHIFT + up", hl.dsp.window.resize({ x = 0, y = -10, relative = true }), { repeating = true })
+bind_key("resize_fine_down", mainMod .. " + ALT + SHIFT + down", hl.dsp.window.resize({ x = 0, y = 10, relative = true }), { repeating = true })
 
 -- Switch workspaces with mainMod + [0-9]
 -- Move active window to a workspace with mainMod + SHIFT + [0-9]
 for i = 1, 10 do
 	local key = i % 10 -- 10 maps to key 0
-	hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
-	hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+	bind_key("ws_" .. i, mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
+	bind_key("move_ws_" .. i, mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
 
-hl.bind("ALT + TAB", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind("ALT + SHIFT + TAB", hl.dsp.focus({ workspace = "e-1" }))
-hl.bind("ALT + CONTROL + TAB", hl.dsp.window.move({ workspace = "+1" }))
-hl.bind("ALT + CONTROL + SHIFT + TAB", hl.dsp.window.move({ workspace = "-1" }))
+bind_key("ws_next", "ALT + TAB", hl.dsp.focus({ workspace = "e+1" }))
+bind_key("ws_prev", "ALT + SHIFT + TAB", hl.dsp.focus({ workspace = "e-1" }))
+bind_key("move_ws_next", "ALT + CONTROL + TAB", hl.dsp.window.move({ workspace = "+1" }))
+bind_key("move_ws_prev", "ALT + CONTROL + SHIFT + TAB", hl.dsp.window.move({ workspace = "-1" }))
 
 -- Example special workspace (scratchpad)
-hl.bind(mainMod .. " + A", hl.dsp.workspace.toggle_special("magic"))
+bind_key("special_ws", mainMod .. " + A", hl.dsp.workspace.toggle_special("magic"))
 
 -- Scroll through existing workspaces with mainMod + scroll
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
@@ -84,7 +105,7 @@ hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(ipc .. "volume up"), { locked = 
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(ipc .. "volume down"), { locked = true, repeating = true })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd(ipc .. "volume mute"), { locked = true, repeating = true })
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(ipc .. "mic"), { locked = true, repeating = true })
-hl.bind("mouse:275", hl.dsp.exec_cmd(ipc .. "mic"), { locked = true })
+bind_key("mic_mouse", "mouse:275", hl.dsp.exec_cmd(ipc .. "mic"), { locked = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(ipc .. "brightness up"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(ipc .. "brightness down"), { locked = true, repeating = true })
 

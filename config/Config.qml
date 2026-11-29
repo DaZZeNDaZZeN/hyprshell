@@ -184,6 +184,7 @@ Singleton {
             property string browser: "firefox"
             property string fileManager: "dolphin"
             property bool lockOnSuspend: true
+            property string keybindsJson: "{}"         // JSON map: keybindId -> Hyprland Lua key spec ("" = disabled)
         }
     }
 
