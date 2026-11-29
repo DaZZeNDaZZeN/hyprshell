@@ -58,8 +58,9 @@ Singleton {
     function closeImmediate() { instantClose = true; active = ""; instantClose = false; }
     function toggle(name, page) {
         if (root.locked) return;
-        if (active === name && screenName === focusedScreen()) close();
-        else open(name, page);
+        const p = page ?? "";
+        if (active === name && screenName === focusedScreen() && (p === "" || root.page === p || (name === "controlcenter" && p === "main" && root.page === ""))) close();
+        else open(name, p);
     }
     function isOpen(name, screen) { return !root.locked && active === name && screenName === screen; }
 

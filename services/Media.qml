@@ -311,6 +311,13 @@ Singleton {
     function playPause() { if (player) player.togglePlaying(); }
     function next() { if (player?.canGoNext) player.next(); }
     function previous() { if (player?.canGoPrevious) player.previous(); }
+    function stop() {
+        if (!player) return;
+        const t = title;
+        if (typeof player.stop === "function") player.stop();
+        else if (player.isPlaying) player.togglePlaying();
+        Osd.show("media", "\uf04d", "Stopped", -1, t || playerName(player), false);
+    }
 
     onTitleChanged: if (title) Osd.show("media", playing ? "\uf04b" : "\uf04c", title, -1, artist || (player?.identity ?? ""), true)
     onPlayingChanged: if (title) Osd.show("media", playing ? "\uf04b" : "\uf04c", playing ? "Playing" : "Paused", -1, title, playing)

@@ -10,7 +10,7 @@ import qs.services
 Singleton {
     id: root
     property bool active: false
-    property string mode: "region"     // region | screen
+    property string mode: "region"     // region | screen | all | window
     property string screenName: ""
     property int freezeId: 0
     readonly property string runtimeDir: {
@@ -27,7 +27,7 @@ Singleton {
     function start(mode, closePanel) {
         if (Panels.locked) return;
         root.mode = mode ?? "region";
-        root.screenName = Panels.focusedScreen();
+        root.screenName = root.mode === "all" ? "" : Panels.focusedScreen();
         const shouldClose = !!closePanel && mode !== "debug";
         if (shouldClose && Panels.active !== "") Panels.close();
         delay.interval = shouldClose ? 320 : 20;
@@ -51,8 +51,13 @@ Singleton {
             "sh", "-c",
             "umask 077 && mkdir -p -m 700 -- \"$1\" && [ ! -L \"$1\" ] && [ -O \"$1\" ] && chmod 700 -- \"$1\" && " +
             "rm -f -- \"$2\" && [ ! -e \"$2\" ] && " +
-            "if [ -n \"$3\" ]; then exec grim -o \"$3\" -- \"$2\"; else exec grim -- \"$2\"; fi",
-            "sh", root.runtimeDir, root.freezeFile, root.screenName
+            "if [ \"$4\" = \"window\" ]; then " +
+            "  geom=$({ hyprctl monitors -j; hyprctl activewindow -j; } | jq -rs '.[0] as $ms | .[1] as $w | select($w.mapped == true and $w.size[0] > 0 and $w.size[1] > 0) | ($ms | map(.x) | min) as $minx | ($ms | map(.y) | min) as $miny | ($ms | map(.x + (.width / .scale)) | max | floor) as $maxx | ($ms | map(.y + (.height / .scale)) | max | floor) as $maxy | ([ $w.at[0], $minx ] | max) as $x1 | ([ $w.at[1], $miny ] | max) as $y1 | ([ $w.at[0] + $w.size[0], $maxx ] | min) as $x2 | ([ $w.at[1] + $w.size[1], $maxy ] | min) as $y2 | select($x2 > $x1 and $y2 > $y1) | \"\\($x1),\\($y1) \\($x2 - $x1)x\\($y2 - $y1)\"'); " +
+            "  [ -n \"$geom\" ] || exit 1; " +
+            "  exec grim -g \"$geom\" -- \"$2\"; " +
+            "elif [ -n \"$3\" ]; then exec grim -o \"$3\" -- \"$2\"; " +
+            "else exec grim -- \"$2\"; fi",
+            "sh", root.runtimeDir, root.freezeFile, root.screenName, root.mode
         ]
         onExited: (code) => {
             if (code !== 0 || Panels.locked) return;

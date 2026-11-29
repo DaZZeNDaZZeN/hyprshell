@@ -25,6 +25,9 @@ Variants {
             function onAnchorXChanged() {
                 if (Panels.active === "controlcenter") win.anchorX = Panels.anchorX;
             }
+            function onPageChanged() {
+                if (Panels.active === "controlcenter") win.page = Panels.page || "main";
+            }
         }
         onOpenChanged: if (open) { anchorX = Panels.anchorX; page = Panels.page || "main"; Network.wanted = true; Network.refresh(); } else Network.wanted = false
 

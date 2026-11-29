@@ -998,7 +998,7 @@ Variants {
                                             }
                                         }
                                         IconButton {
-                                            visible: kbRow.curSpec !== ""
+                                            visible: kbRow.curSpec !== "" && kbRow.modelData.def !== ""
                                             glyph: "\uf05e"
                                             size: 30; iconSize: 12
                                             baseColor: Theme.surface2

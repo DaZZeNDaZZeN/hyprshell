@@ -106,6 +106,11 @@ Singleton {
         const i = files.indexOf(current);
         apply(files[(i + 1) % files.length]);
     }
+    function previous() {
+        if (!files.length) return;
+        const i = files.indexOf(current);
+        apply(files[(i <= 0 ? files.length : i) - 1]);
+    }
 
     Process {
         id: lister
