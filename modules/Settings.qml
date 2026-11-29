@@ -734,7 +734,7 @@ Variants {
                     Repeater {
                         model: win.visible && keysPage.visible ? [
                             ["Super + M", "Exit Hyprland"], ["Super + C", "Close window"], ["Super + B", "Float / tile"], ["Super + F", "Fullscreen"],
-                            ["Super + G", "Maximize"], ["Super + ← ↑ → ↓", "Move focus"], ["Super + Alt + ← ↑ → ↓", "Resize window"], ["Super + T / Ctrl+Alt+T", "Terminal"], ["Super + W", "Browser"],
+                            ["Super + G", "Maximize"], ["Super + ← ↑ → ↓", "Move focus"], ["Super + Alt + ← ↑ → ↓ / Shift", "Resize window (50 / 10 px)"], ["Super + T / Ctrl+Alt+T", "Terminal"], ["Super + W", "Browser"],
                             ["Alt + Tab / Shift", "Next / previous workspace"], ["Alt + Ctrl + Tab / Shift", "Move window to next / previous"],
                             ["Super + 1…0", "Go to workspace 1–10"], ["Super + Shift + 1…0", "Move window to workspace"],
                             ["Super + N", "Notifications"], ["Super + H", "Control center"], ["Super + Z", "Session panel"], ["Super + R", "Launcher"],

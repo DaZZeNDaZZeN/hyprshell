@@ -221,7 +221,8 @@ Configured in [`hypr/keybindings.lua`](./hypr/keybindings.lua):
 | `Super + F` | Toggle Fullscreen |
 | `Super + G` | Toggle Maximize |
 | `Super + ← / ↑ / → / ↓` | Move Window Focus |
-| `Super + Alt + ← / ↑ / → / ↓` | Resize Active Window (`±10 px`) |
+| `Super + Alt + ← / ↑ / → / ↓` | Resize Active Window (`±50 px`) |
+| `Super + Alt + Shift + ← / ↑ / → / ↓` | Fine Resize Active Window (`±10 px`) |
 | `Super + Space` | Switch Keyboard Layout (`us`, `ru`, `kz`) |
 | `Super + 1…0` | Switch to Workspace 1–10 |
 | `Super + Shift + 1…0` | Move Active Window to Workspace 1–10 |
