@@ -10,6 +10,7 @@ import qs.services
 Singleton {
     id: root
     property string _pendingSleepCmd: ""
+    readonly property bool lidInhibited: lidInhibitor.running
 
     function lock() { Panels.close(); Panels.locked = true; }
     function logout() { Quickshell.execDetached(["sh", "-c", "command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"]); }
@@ -52,5 +53,19 @@ Singleton {
                 }
             }
         }
+    }
+
+    // Hold a low-level systemd-logind handle-lid-switch inhibitor when "Sleep on lid close" is disabled.
+    Process {
+        id: lidInhibitor
+        running: Config.loaded && !Config.o.sleepOnLidClose
+        command: [
+            "systemd-inhibit",
+            "--what=handle-lid-switch",
+            "--who=Hyprshell",
+            "--why=Sleep on lid close disabled in Settings",
+            "--mode=block",
+            "sleep", "infinity"
+        ]
     }
 }

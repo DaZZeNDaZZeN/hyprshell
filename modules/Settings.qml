@@ -1041,9 +1041,11 @@ Variants {
                     SettingRow { title: "Browser"; TextField { width: 200; text: win.o.browser; onAccepted: win.o.browser = text } }
                     SettingRow { title: "File manager"; TextField { width: 200; text: win.o.fileManager; onAccepted: win.o.fileManager = text } }
                     SettingRow { title: "Web search URL"; desc: "Used by the launcher (https:// or http://)."; TextField { width: 260; text: win.o.webSearchUrl; onAccepted: { if (/^https?:\/\//i.test(text.trim())) win.o.webSearchUrl = text.trim(); } } }
-                    Section { text: "Security" }
+                    Section { text: "Power & security" }
                     SettingRow { title: "Lock on suspend"; desc: "Automatically lock the screen before suspending or hibernating."
                         Sw { checked: win.o.lockOnSuspend; onToggled: v => win.o.lockOnSuspend = v } }
+                    SettingRow { title: "Sleep on lid close"; desc: "Allow the laptop to suspend when closing the lid (off holds a systemd-logind lid inhibitor)."
+                        Sw { checked: win.o.sleepOnLidClose; onToggled: v => win.o.sleepOnLidClose = v } }
                     Section { text: "Utilities" }
                     SettingRow { title: "Screen recorder"; desc: Recorder.tool ? "Using " + Recorder.tool : "None found. Install wf-recorder (sudo pacman -S wf-recorder)." }
                     SettingRow { title: "Backlight"; desc: Brightness.available ? Brightness.device : "No controllable backlight detected." }
